@@ -84,6 +84,7 @@ See the [Extensions documentation](https://commonmark.thephpleague.com/customiza
 - [CakePHP 3](https://github.com/gourmet/common-mark)
 - [Drupal](https://www.drupal.org/project/markdown)
 - [Laravel 4+](https://github.com/GrahamCampbell/Laravel-Markdown)
+- [Nette and Latte](https://github.com/nks-hub/nette-markdown)
 - [Sculpin](https://github.com/bcremer/sculpin-commonmark-bundle)
 - [Symfony 2 & 3](https://github.com/webuni/commonmark-bundle)
 - [Symfony 4](https://github.com/avensome/commonmark-bundle)
@@ -133,7 +134,7 @@ When a new **major** version is released (e.g. `1.6` -> `2.0`), the previous one
 
 ## 👷‍♀️ Contributing
 
-To report a security vulnerability, please use the [Tidelift security contact](https://tidelift.com/security). Tidelift will coordinate the fix and disclosure with us.
+To report a security vulnerability, please see our [security policy](.github/SECURITY.md).
 
 If you encounter a bug in the spec, please report it to the [CommonMark] project.  Any resulting fix will eventually be implemented in this project as well.
 

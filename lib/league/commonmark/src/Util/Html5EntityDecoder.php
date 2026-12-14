@@ -42,17 +42,17 @@ final class Html5EntityDecoder
      */
     private static function fromDecimal($number): string
     {
-        // Only convert code points within planes 0-2, excluding NULL
-        // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found
-        if (empty($number) || $number > 0x2ffff) {
-            return self::fromHex('fffd');
+        // Per the spec, NULL, surrogates and anything beyond U+10FFFF become U+FFFD.
+        // Check the upper bound first, as casting a huge float to int would wrap around.
+        if ($number > 0x10ffff) {
+            return "�";
         }
-        $entity = '&#' . $number . ';';
-        $converted = \mb_decode_numericentity($entity, [0x0, 0x2ffff, 0, 0xffff], 'UTF-8');
-        if ($converted === $entity) {
-            return self::fromHex('fffd');
+        $number = (int) $number;
+        if ($number <= 0 || $number >= 0xd800 && $number <= 0xdfff) {
+            return "�";
         }
-        return $converted;
+        $char = \mb_chr($number, 'UTF-8');
+        return $char === \false ? "�" : $char;
     }
     /**
      * @psalm-pure

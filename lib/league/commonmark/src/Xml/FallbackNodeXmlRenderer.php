@@ -54,7 +54,9 @@ final class FallbackNodeXmlRenderer implements XmlNodeRendererInterface
             if (\in_array($property->getDeclaringClass()->getName(), [Node::class, AbstractBlock::class, AbstractInline::class], \true)) {
                 continue;
             }
-            $property->setAccessible(\true);
+            if (\PHP_VERSION_ID < 80100) {
+                $property->setAccessible(\true);
+            }
             $value = $property->getValue($node);
             if (self::isValueUsable($value)) {
                 $attrs[$property->getName()] = $value;
