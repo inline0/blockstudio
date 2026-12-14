@@ -16,6 +16,7 @@ use BlockstudioVendor\League\CommonMark\Node\Block\Paragraph;
 use BlockstudioVendor\League\CommonMark\Parser\Inline\InlineParserInterface;
 use BlockstudioVendor\League\CommonMark\Parser\Inline\InlineParserMatch;
 use BlockstudioVendor\League\CommonMark\Parser\InlineParserContext;
+use BlockstudioVendor\League\CommonMark\Util\RegexHelper;
 final class TaskListItemMarkerParser implements InlineParserInterface
 {
     public function getMatchDefinition(): InlineParserMatch
@@ -32,7 +33,9 @@ final class TaskListItemMarkerParser implements InlineParserInterface
         $cursor = $inlineContext->getCursor();
         $oldState = $cursor->saveState();
         $cursor->advanceBy(3);
-        if ($cursor->getNextNonSpaceCharacter() === null) {
+        // The marker must be followed by whitespace before any other content
+        $nextCharacter = $cursor->getCurrentCharacter();
+        if ($nextCharacter === null || !RegexHelper::isWhitespace($nextCharacter) || $cursor->getNextNonSpaceCharacter() === null) {
             $cursor->restoreState($oldState);
             return \false;
         }

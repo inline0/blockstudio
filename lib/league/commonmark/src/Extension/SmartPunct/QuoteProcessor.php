@@ -15,9 +15,9 @@ declare (strict_types=1);
 namespace BlockstudioVendor\League\CommonMark\Extension\SmartPunct;
 
 use BlockstudioVendor\League\CommonMark\Delimiter\DelimiterInterface;
-use BlockstudioVendor\League\CommonMark\Delimiter\Processor\DelimiterProcessorInterface;
+use BlockstudioVendor\League\CommonMark\Delimiter\Processor\NonWrappingDelimiterProcessorInterface;
 use BlockstudioVendor\League\CommonMark\Node\Inline\AbstractStringContainer;
-final class QuoteProcessor implements DelimiterProcessorInterface
+final class QuoteProcessor implements NonWrappingDelimiterProcessorInterface
 {
     /** @psalm-readonly */
     private string $normalizedCharacter;
