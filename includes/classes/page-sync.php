@@ -1110,8 +1110,11 @@ class Page_Sync {
 
 			if ( 'post_content' === $field ) {
 				$sanitized = sanitize_post_field( 'post_content', wp_slash( $desired ), $post->ID, 'db' );
-				if ( is_string( $sanitized ) && (string) $stored[ $field ] === wp_unslash( $sanitized ) ) {
-					continue;
+				if ( is_string( $sanitized ) ) {
+					$sanitized = wp_unslash( $sanitized );
+					if ( (string) $stored[ $field ] === $sanitized ) {
+						continue;
+					}
 				}
 			}
 
