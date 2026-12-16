@@ -1,0 +1,22 @@
+{
+  "$schema": "https://blockstudio.dev/schema/block",
+  "apiVersion": 3,
+  "name": "blockstudio/issue-214",
+  "title": "Imported rich text",
+  "category": "blockstudio-test-native",
+  "blockstudio": {
+    "attributes": [
+      { "id": "title", "type": "richtext", "label": "Title" },
+      {
+        "id": "side",
+        "type": "select",
+        "label": "Side",
+        "options": [
+          { "value": "left", "label": "Left" },
+          { "value": "right", "label": "Right" }
+        ],
+        "default": "right"
+      }
+    ]
+  }
+}
