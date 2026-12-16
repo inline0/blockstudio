@@ -60,26 +60,44 @@ class Cli {
 	}
 
 	/**
-	 * Synchronize file-backed pages explicitly.
+	 * Synchronize, export, or preview file-backed pages explicitly.
 	 *
 	 * ## OPTIONS
 	 *
-	 * <sync>
-	 * : Synchronize the complete discovered page inventory.
+	 * <command>
+	 * : Subcommand. One of: sync, export, preview.
+	 *
+	 * [<page>]
+	 * : Page name, key, or post ID (required for export).
+	 *
+	 * [--path=<folder>]
+	 * : Page folder path. Required for export and preview. When passed to sync, syncs only that folder without pruning other pages.
+	 *
+	 * [--post=<id>]
+	 * : Target WordPress post ID when syncing a single folder with --path.
+	 *
+	 * [--markup=<mode>]
+	 * : Export content format: auto (default), tags, or blocks.
 	 *
 	 * [--authoritative]
 	 * : Replace managed content instead of preserving keyed editor content.
+	 *
+	 * [--force]
+	 * : Force updating the post when syncing a single folder with --path.
 	 *
 	 * [--full]
 	 * : Force a full reconciliation regardless of the stored source identity.
 	 *
 	 * [--format=<format>]
-	 * : Output format. Accepts table or json.
+	 * : Output format. Accepts table or json for sync/export; raw or json for preview.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp bs pages sync
 	 *     wp bs pages sync --authoritative --full --format=json
+	 *     wp bs pages export about --path=/tmp/about
+	 *     wp bs pages preview --path=/tmp/about
+	 *     wp bs pages sync --path=/tmp/about --post=42
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Associative arguments.
@@ -89,8 +107,23 @@ class Cli {
 	public static function pages( $args, $assoc_args ): void {
 		$subcommand = $args[0] ?? '';
 
+		if ( 'export' === $subcommand ) {
+			self::pages_export( array_slice( $args, 1 ), $assoc_args );
+			return;
+		}
+
+		if ( 'preview' === $subcommand ) {
+			self::pages_preview( $assoc_args );
+			return;
+		}
+
 		if ( 'sync' !== $subcommand ) {
-			\WP_CLI::error( "Unknown subcommand: $subcommand. Use: sync" );
+			\WP_CLI::error( "Unknown subcommand: $subcommand. Use: sync, export, or preview" );
+			return;
+		}
+
+		if ( isset( $assoc_args['path'] ) ) {
+			self::pages_sync_folder( $assoc_args );
 			return;
 		}
 
@@ -148,6 +181,162 @@ class Cli {
 		if ( 'json' !== $format ) {
 			\WP_CLI::success( 'File-backed pages synchronized.' );
 		}
+	}
+
+	/**
+	 * Sync one page folder without pruning other pages.
+	 *
+	 * @param array $assoc_args Associative arguments.
+	 *
+	 * @return void
+	 */
+	private static function pages_sync_folder( array $assoc_args ): void {
+		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		if ( ! in_array( $format, array( 'table', 'json' ), true ) ) {
+			\WP_CLI::error( 'Invalid format. Use: table or json' );
+			return;
+		}
+
+		$folder = trim( (string) ( $assoc_args['path'] ?? '' ) );
+		if ( '' === $folder ) {
+			\WP_CLI::error( 'Usage: wp bs pages sync --path=<folder> [--post=<id>] [--authoritative] [--force] [--format=table|json]' );
+			return;
+		}
+
+		$sync_args = array(
+			'authoritative' => isset( $assoc_args['authoritative'] ),
+			'always_update' => isset( $assoc_args['force'] ),
+		);
+
+		if ( isset( $assoc_args['post'] ) ) {
+			$raw_post = (string) $assoc_args['post'];
+			if ( ! ctype_digit( $raw_post ) || (int) $raw_post <= 0 ) {
+				\WP_CLI::error( sprintf( 'Invalid post ID: %s', $raw_post ) );
+				return;
+			}
+			$sync_args['post_id'] = (int) $raw_post;
+		}
+
+		$result = Pages::sync_folder( $folder, $sync_args );
+		if ( is_wp_error( $result ) ) {
+			\WP_CLI::error( $result->get_error_message() );
+			return;
+		}
+
+		if ( 'json' === $format ) {
+			\WP_CLI::line( (string) wp_json_encode( $result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		$row = array(
+			'name'      => $result['name'],
+			'key'       => $result['key'],
+			'status'    => $result['status'],
+			'post_id'   => $result['postId'],
+			'preserved' => $result['preserved'] ? 'yes' : 'no',
+		);
+		\WP_CLI\Utils\format_items( 'table', array( $row ), array_keys( $row ) );
+
+		if ( ! empty( $result['overwritten'] ) ) {
+			\WP_CLI::warning( $result['name'] . ': file-owned fields overwritten: ' . implode( ', ', $result['overwritten'] ) );
+		}
+		foreach ( $result['droppedAttributes'] as $block => $keys ) {
+			\WP_CLI::warning( sprintf( '%1$s: the %2$s block drops %3$s, which it neither declares as a field nor forwards to its root element.', $result['name'], $block, implode( ', ', $keys ) ) );
+		}
+
+		\WP_CLI::success( sprintf( 'Page "%s" %s (post %d).', $result['name'], $result['status'], $result['postId'] ) );
+	}
+
+	/**
+	 * Export one WordPress page into a page folder.
+	 *
+	 * @param array $args       Positional arguments after `export`.
+	 * @param array $assoc_args Associative arguments.
+	 *
+	 * @return void
+	 */
+	private static function pages_export( array $args, array $assoc_args ): void {
+		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		if ( ! in_array( $format, array( 'table', 'json' ), true ) ) {
+			\WP_CLI::error( 'Invalid format. Use: table or json' );
+			return;
+		}
+
+		$target = trim( (string) ( $args[0] ?? '' ) );
+		$folder = trim( (string) ( $assoc_args['path'] ?? '' ) );
+		if ( '' === $target || '' === $folder ) {
+			\WP_CLI::error( 'Usage: wp bs pages export <name|post-id> --path=<folder> [--markup=auto|tags|blocks] [--format=table|json]' );
+			return;
+		}
+
+		$markup = isset( $assoc_args['markup'] ) ? (string) $assoc_args['markup'] : 'auto';
+		$result = Pages::export( $target, $folder, array( 'format' => $markup ) );
+		if ( is_wp_error( $result ) ) {
+			\WP_CLI::error( $result->get_error_message() );
+			return;
+		}
+
+		if ( 'json' === $format ) {
+			\WP_CLI::line( (string) wp_json_encode( $result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		$row = array(
+			'post_id'  => $result['postId'],
+			'name'     => $result['name'],
+			'key'      => $result['key'],
+			'format'   => $result['format'],
+			'verified' => $result['verified'] ? 'yes' : 'no',
+			'path'     => $result['path'],
+		);
+		\WP_CLI\Utils\format_items( 'table', array( $row ), array_keys( $row ) );
+
+		if ( ! empty( $result['fallbackBlocks'] ) ) {
+			\WP_CLI::warning( 'Fell back to serialized block markup because these blocks could not round-trip in tag form: ' . implode( ', ', $result['fallbackBlocks'] ) );
+		}
+
+		\WP_CLI::success( sprintf( 'Exported page "%s" (post %d) to %s.', $result['name'], $result['postId'], $result['path'] ) );
+	}
+
+	/**
+	 * Preview the parsed and serialized block markup a page folder would sync.
+	 *
+	 * @param array $assoc_args Associative arguments.
+	 *
+	 * @return void
+	 */
+	private static function pages_preview( array $assoc_args ): void {
+		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'raw';
+		if ( ! in_array( $format, array( 'raw', 'json' ), true ) ) {
+			\WP_CLI::error( 'Invalid format. Use: raw or json' );
+			return;
+		}
+
+		$folder = trim( (string) ( $assoc_args['path'] ?? '' ) );
+		if ( '' === $folder ) {
+			\WP_CLI::error( 'Usage: wp bs pages preview --path=<folder> [--format=raw|json]' );
+			return;
+		}
+
+		$preview = Pages::preview( $folder );
+		if ( is_wp_error( $preview ) ) {
+			\WP_CLI::error( $preview->get_error_message() );
+			return;
+		}
+
+		if ( 'json' === $format ) {
+			$payload = array(
+				'name'              => (string) ( $preview['page']['name'] ?? '' ),
+				'key'               => (string) ( $preview['page']['key'] ?? '' ),
+				'content'           => $preview['content'],
+				'blocks'            => $preview['blocks'],
+				'droppedAttributes' => $preview['droppedAttributes'],
+			);
+			\WP_CLI::line( (string) wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		\WP_CLI::line( $preview['content'] );
 	}
 
 	/**

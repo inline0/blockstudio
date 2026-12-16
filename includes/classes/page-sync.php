@@ -68,6 +68,13 @@ class Page_Sync {
 	private array $removed_pages = array();
 
 	/**
+	 * Whether to preserve an existing post_parent when page data has no parent_key.
+	 *
+	 * @var bool
+	 */
+	private bool $preserve_parent = false;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Html_Parser|null $parser Optional parser instance.
@@ -90,6 +97,27 @@ class Page_Sync {
 	}
 
 	/**
+	 * Parse and serialize a page definition without writing to WordPress.
+	 *
+	 * @since 7.7.16
+	 *
+	 * @param array $page_data Page data from discovery.
+	 *
+	 * @return array{blocks:array,content:string,dropped_attributes:array<string,string[]>} Preview result.
+	 */
+	public function preview( array $page_data ): array {
+		$this->dropped_attributes = array();
+		$page_data                = $this->prepare_page_data( $page_data );
+		$blocks                   = $this->get_parsed_blocks( $page_data );
+
+		return array(
+			'blocks'             => $blocks,
+			'content'            => serialize_blocks( $blocks ),
+			'dropped_attributes' => $this->dropped_attributes,
+		);
+	}
+
+	/**
 	 * Reconcile one desired page and report whether WordPress changed.
 	 *
 	 * @param array $page_data Desired page data from discovery.
@@ -102,6 +130,7 @@ class Page_Sync {
 		$this->post_updated       = false;
 		$this->preserved          = false;
 		$this->overwritten        = array();
+		$this->preserve_parent    = ! empty( $args['preserve_parent'] );
 		$page_data                = $this->prepare_page_data( $page_data );
 		$sync_enabled             = $page_data['sync'] ?? true;
 		$existing                 = isset( $args['existing'] ) && $args['existing'] instanceof WP_Post
@@ -955,8 +984,10 @@ class Page_Sync {
 
 		$post_parent = $this->resolve_parent_id( $page_data );
 
-		if ( $post_parent > 0 || (int) $post->post_parent > 0 ) {
+		if ( $post_parent > 0 ) {
 			$post_data['post_parent'] = $post_parent;
+		} elseif ( (int) $post->post_parent > 0 && ! $this->preserve_parent ) {
+			$post_data['post_parent'] = 0;
 		}
 
 		if ( $apply_filters ) {

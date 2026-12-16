@@ -353,6 +353,75 @@ test.describe('CLI - pages', () => {
     );
     expect(stored.hash).toBe(report.sourceIdentity.hash);
   });
+
+  test('exports, previews, and single-folder syncs a page without pruning others', () => {
+    const content = [
+      '<!-- wp:heading {"__BLOCKSTUDIO_KEY":"title"} -->',
+      '<h2 class="wp-block-heading" id="intro">Exported&nbsp;heading</h2>',
+      '<!-- /wp:heading -->',
+      '',
+      '<!-- wp:paragraph {"className":"lead"} -->',
+      '<p class="lead">Initial body</p>',
+      '<!-- /wp:paragraph -->',
+    ].join('\n');
+    const encoded = Buffer.from(content).toString('base64');
+    const id = Number(
+      wp(
+        `eval 'echo wp_insert_post(wp_slash(array("post_type" => "page", "post_status" => "publish", "post_title" => "CLI Export Target", "post_name" => "cli-export-target", "post_content" => base64_decode("${encoded}"))));'`,
+      ),
+    );
+    const otherId = Number(
+      wp(
+        'eval \'echo wp_insert_post(wp_slash(array("post_type" => "page", "post_status" => "publish", "post_title" => "CLI Keep Me", "post_name" => "cli-keep-me", "post_content" => "<!-- wp:paragraph --><p>Keep</p><!-- /wp:paragraph -->")));\'',
+      ),
+    );
+    const exportDir = `/tmp/blockstudio-cli-export-${id}`;
+
+    try {
+      const exported = JSON.parse(
+        wp(`bs pages export ${id} --path=${exportDir} --format=json`),
+      );
+      expect(exported.postId).toBe(id);
+      expect(exported.format).toBe('tags');
+      expect(exported.verified).toBe(true);
+
+      const preview = JSON.parse(
+        wp(`bs pages preview --path=${exportDir} --format=json`),
+      );
+      expect(preview.content).toContain('Exported');
+      expect(preview.blocks).toHaveLength(2);
+
+      const edited = Buffer.from(
+        '<h2 key="title" id="intro">Edited heading</h2>\n<p class="lead">Updated body</p>\n',
+      ).toString('base64');
+      wp(
+        `eval 'file_put_contents("${exportDir}/index.php", base64_decode("${edited}"));'`,
+      );
+
+      const rawPreview = wp(`bs pages preview --path=${exportDir}`);
+      expect(rawPreview).toContain('Edited heading');
+      expect(wp(`post get ${id} --field=post_content`)).toContain(
+        'Initial body',
+      );
+
+      const synced = JSON.parse(
+        wp(
+          `bs pages sync --path=${exportDir} --post=${id} --authoritative --format=json`,
+        ),
+      );
+      expect(synced.postId).toBe(id);
+      expect(synced.status).toBe('updated');
+      expect(wp(`post get ${id} --field=post_content`)).toContain(
+        'Edited heading',
+      );
+      expect(wp(`post get ${otherId} --field=post_status`)).toBe('publish');
+    } finally {
+      wp(
+        `eval 'foreach (glob("${exportDir}/*") ?: array() as $f) { unlink($f); } if (is_dir("${exportDir}")) { rmdir("${exportDir}"); }'`,
+      );
+      wp(`post delete ${id} ${otherId} --force`);
+    }
+  });
 });
 
 test.describe('CLI - WPML', () => {
