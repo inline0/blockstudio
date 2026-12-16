@@ -1098,9 +1098,24 @@ class Page_Sync {
 			if ( 'ID' === $field ) {
 				continue;
 			}
-			if ( ! array_key_exists( $field, $stored ) || ! is_scalar( $value ) || (string) $stored[ $field ] !== (string) $value ) {
+			if ( ! array_key_exists( $field, $stored ) || ! is_scalar( $value ) ) {
 				$changed[] = $field;
+				continue;
 			}
+
+			$desired = (string) $value;
+			if ( (string) $stored[ $field ] === $desired ) {
+				continue;
+			}
+
+			if ( 'post_content' === $field ) {
+				$sanitized = sanitize_post_field( 'post_content', wp_slash( $desired ), $post->ID, 'db' );
+				if ( is_string( $sanitized ) && (string) $stored[ $field ] === wp_unslash( $sanitized ) ) {
+					continue;
+				}
+			}
+
+			$changed[] = $field;
 		}
 		return $changed;
 	}

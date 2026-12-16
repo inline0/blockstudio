@@ -379,14 +379,14 @@ test.describe('CLI - pages', () => {
 
     try {
       const exported = JSON.parse(
-        wp(`bs pages export ${id} --path=${exportDir} --format=json`),
+        wp(`bs pages export ${id} --dir=${exportDir} --format=json`),
       );
       expect(exported.postId).toBe(id);
       expect(exported.format).toBe('tags');
       expect(exported.verified).toBe(true);
 
       const preview = JSON.parse(
-        wp(`bs pages preview --path=${exportDir} --format=json`),
+        wp(`bs pages preview --dir=${exportDir} --format=json`),
       );
       expect(preview.content).toContain('Exported');
       expect(preview.blocks).toHaveLength(2);
@@ -398,7 +398,7 @@ test.describe('CLI - pages', () => {
         `eval 'file_put_contents("${exportDir}/index.php", base64_decode("${edited}"));'`,
       );
 
-      const rawPreview = wp(`bs pages preview --path=${exportDir}`);
+      const rawPreview = wp(`bs pages preview --dir=${exportDir}`);
       expect(rawPreview).toContain('Edited heading');
       expect(wp(`post get ${id} --field=post_content`)).toContain(
         'Initial body',
@@ -406,7 +406,7 @@ test.describe('CLI - pages', () => {
 
       const synced = JSON.parse(
         wp(
-          `bs pages sync --path=${exportDir} --post=${id} --authoritative --format=json`,
+          `bs pages sync --dir=${exportDir} --post=${id} --authoritative --format=json`,
         ),
       );
       expect(synced.postId).toBe(id);

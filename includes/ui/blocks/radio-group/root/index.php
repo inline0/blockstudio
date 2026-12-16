@@ -16,7 +16,7 @@ $on_change   = ! empty( $a['onChange'] ) ? $a['onChange'] : '';
 		'name'        => $name,
 	) ) ); ?>'
 	data-bsui-radio-group-root
-	<?php if ( $value ) echo 'data-wp-watch--controlled="callbacks.syncValue"'; ?>
+	<?php if ( $value ) echo 'data-wp-watch="callbacks.syncValue"'; ?>
 	role="radiogroup"
 	aria-orientation="<?php echo esc_attr( $orientation ); ?>"
 	data-wp-on--keydown="actions.handleKeyDown"

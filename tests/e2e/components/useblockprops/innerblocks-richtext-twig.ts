@@ -42,7 +42,7 @@ test.describe('component-useblockprops-innerblocks-richtext-twig', () => {
     );
     await canvas.click('.is-root-container > .wp-block > [contenteditable]');
     await page.keyboard.type('Test text');
-    await canvas.locator('text=Type / to choose a block').click();
+    await canvas.locator('[aria-label="Add default block"]').click();
     await page.keyboard.type('Test text');
     await count(canvas, '.blockstudio-test__block.test.test2.test3', 1);
     await count(canvas, '.blockstudio-test__block.test.test2.test3.test4', 0);

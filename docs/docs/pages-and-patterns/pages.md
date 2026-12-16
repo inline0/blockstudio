@@ -937,12 +937,12 @@ would write, edit the files, and sync only that folder back without pruning
 other pages:
 
 ```bash
-wp bs pages export about --path=/tmp/about
-wp bs pages preview --path=/tmp/about
-wp bs pages sync --path=/tmp/about --authoritative
+wp bs pages export about --dir=/tmp/about
+wp bs pages preview --dir=/tmp/about
+wp bs pages sync --dir=/tmp/about --authoritative
 ```
 
-The target `--path` may live outside the active theme. `wp bs pages export`
+The target `--dir` may live outside the active theme. `wp bs pages export`
 accepts a synced page name, full key, or WordPress post ID, and writes
 `page.json` and `index.php` into the folder.
 
@@ -963,11 +963,11 @@ that triggered the fallback. Pass `--markup=tags` to fail with an error naming
 those blocks instead of falling back, or `--markup=blocks` to write serialized
 block markup directly.
 
-`wp bs pages preview --path=<folder>` parses and serializes one page folder
+`wp bs pages preview --dir=<folder>` parses and serializes one page folder
 without writing to WordPress. Use `--format=raw` (default) for the serialized
 block markup or `--format=json` for parsed blocks and `droppedAttributes`.
 
-`wp bs pages sync --path=<folder>` reconciles only that folder and never prunes
+`wp bs pages sync --dir=<folder>` reconciles only that folder and never prunes
 other managed pages or overwrites the global deployment source identity. Pass
 `--post=<id>` to update a specific post explicitly, `--authoritative` to
 replace keyed block content and bypass locks, or `--force` to rewrite even when

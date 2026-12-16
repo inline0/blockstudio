@@ -36,7 +36,7 @@ test.describe('component-innerblocks-richtext-twig', () => {
       '.is-root-container > .wp-block > div > [contenteditable]',
     );
     await page.keyboard.type('Test text');
-    await canvas.click('text=Type / to choose a block');
+    await canvas.click('[aria-label="Add default block"]');
     await page.keyboard.type('TEST$');
     await page.keyboard.press('Enter');
     await page.keyboard.type('TEST$');

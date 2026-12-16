@@ -61,10 +61,15 @@ export const dismissEditorOverlays = async (page: Page): Promise<void> => {
     await closeInserter.click();
   }
 
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.components-popover__fallback-container > *'))
-    .toHaveCount(0, { timeout: 1000 })
-    .catch(() => {});
+  const overlays = page.locator(
+    '.components-popover__fallback-container > *, .components-modal__screen-overlay',
+  );
+  if ((await overlays.count()) > 0) {
+    await page.keyboard.press('Escape');
+    await expect(overlays)
+      .toHaveCount(0, { timeout: 1000 })
+      .catch(() => {});
+  }
 };
 
 export const waitForCanvasSurface = async (page: Page): Promise<void> => {

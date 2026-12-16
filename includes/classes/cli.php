@@ -70,11 +70,11 @@ class Cli {
 	 * [<page>]
 	 * : Page name, key, or post ID (required for export).
 	 *
-	 * [--path=<folder>]
+	 * [--dir=<folder>]
 	 * : Page folder path. Required for export and preview. When passed to sync, syncs only that folder without pruning other pages.
 	 *
 	 * [--post=<id>]
-	 * : Target WordPress post ID when syncing a single folder with --path.
+	 * : Target WordPress post ID when syncing a single folder with --dir.
 	 *
 	 * [--markup=<mode>]
 	 * : Export content format: auto (default), tags, or blocks.
@@ -83,7 +83,7 @@ class Cli {
 	 * : Replace managed content instead of preserving keyed editor content.
 	 *
 	 * [--force]
-	 * : Force updating the post when syncing a single folder with --path.
+	 * : Force updating the post when syncing a single folder with --dir.
 	 *
 	 * [--full]
 	 * : Force a full reconciliation regardless of the stored source identity.
@@ -95,9 +95,9 @@ class Cli {
 	 *
 	 *     wp bs pages sync
 	 *     wp bs pages sync --authoritative --full --format=json
-	 *     wp bs pages export about --path=/tmp/about
-	 *     wp bs pages preview --path=/tmp/about
-	 *     wp bs pages sync --path=/tmp/about --post=42
+	 *     wp bs pages export about --dir=/tmp/about
+	 *     wp bs pages preview --dir=/tmp/about
+	 *     wp bs pages sync --dir=/tmp/about --post=42
 	 *
 	 * @param array $args       Positional arguments.
 	 * @param array $assoc_args Associative arguments.
@@ -122,7 +122,7 @@ class Cli {
 			return;
 		}
 
-		if ( isset( $assoc_args['path'] ) ) {
+		if ( isset( $assoc_args['dir'] ) ) {
 			self::pages_sync_folder( $assoc_args );
 			return;
 		}
@@ -197,9 +197,9 @@ class Cli {
 			return;
 		}
 
-		$folder = trim( (string) ( $assoc_args['path'] ?? '' ) );
+		$folder = trim( (string) ( $assoc_args['dir'] ?? '' ) );
 		if ( '' === $folder ) {
-			\WP_CLI::error( 'Usage: wp bs pages sync --path=<folder> [--post=<id>] [--authoritative] [--force] [--format=table|json]' );
+			\WP_CLI::error( 'Usage: wp bs pages sync --dir=<folder> [--post=<id>] [--authoritative] [--force] [--format=table|json]' );
 			return;
 		}
 
@@ -263,9 +263,9 @@ class Cli {
 		}
 
 		$target = trim( (string) ( $args[0] ?? '' ) );
-		$folder = trim( (string) ( $assoc_args['path'] ?? '' ) );
+		$folder = trim( (string) ( $assoc_args['dir'] ?? '' ) );
 		if ( '' === $target || '' === $folder ) {
-			\WP_CLI::error( 'Usage: wp bs pages export <name|post-id> --path=<folder> [--markup=auto|tags|blocks] [--format=table|json]' );
+			\WP_CLI::error( 'Usage: wp bs pages export <name|post-id> --dir=<folder> [--markup=auto|tags|blocks] [--format=table|json]' );
 			return;
 		}
 
@@ -312,9 +312,9 @@ class Cli {
 			return;
 		}
 
-		$folder = trim( (string) ( $assoc_args['path'] ?? '' ) );
+		$folder = trim( (string) ( $assoc_args['dir'] ?? '' ) );
 		if ( '' === $folder ) {
-			\WP_CLI::error( 'Usage: wp bs pages preview --path=<folder> [--format=raw|json]' );
+			\WP_CLI::error( 'Usage: wp bs pages preview --dir=<folder> [--format=raw|json]' );
 			return;
 		}
 

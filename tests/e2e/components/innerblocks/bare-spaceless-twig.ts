@@ -28,7 +28,7 @@ test.describe('component-innerblocks-bare-spaceless-twig', () => {
   });
 
   test('add content', async () => {
-    await canvas.click('text=Type / to choose a block');
+    await canvas.click('[aria-label="Add default block"]');
     await page.keyboard.type('TEST$');
     await page.keyboard.press('Enter');
     await page.keyboard.type('TEST$');

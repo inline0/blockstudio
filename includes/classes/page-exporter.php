@@ -1470,9 +1470,10 @@ class Page_Exporter {
 	private static function normalize_block( array $block ): array {
 		$block_name = is_string( $block['blockName'] ?? null ) ? $block['blockName'] : null;
 		$attrs      = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		$inner_html = (string) ( $block['innerHTML'] ?? '' );
 
 		if ( null !== $block_name ) {
-			$attrs = self::strip_default_and_sourced_attrs( $block_name, $attrs );
+			$attrs = self::strip_default_and_sourced_attrs( $block_name, $attrs, $inner_html );
 		}
 
 		$attrs        = self::normalize_value( $attrs );
@@ -1515,32 +1516,46 @@ class Page_Exporter {
 	 *
 	 * @param string $block_name Block name.
 	 * @param array  $attrs      Block attributes.
+	 * @param string $inner_html Saved inner HTML for the block.
 	 *
 	 * @return array Filtered attributes.
 	 */
-	private static function strip_default_and_sourced_attrs( string $block_name, array $attrs ): array {
+	private static function strip_default_and_sourced_attrs( string $block_name, array $attrs, string $inner_html ): array {
 		$block_type = WP_Block_Type_Registry::get_instance()->get_registered( $block_name );
-		if ( ! $block_type || ! is_array( $block_type->attributes ) ) {
+		if ( ! $block_type ) {
 			return $attrs;
 		}
 
-		foreach ( $block_type->attributes as $attr_name => $schema ) {
-			if ( 'blockstudio' === $attr_name || ! is_array( $schema ) ) {
-				continue;
-			}
+		if ( is_array( $block_type->attributes ) ) {
+			foreach ( $block_type->attributes as $attr_name => $schema ) {
+				if ( 'blockstudio' === $attr_name || ! is_array( $schema ) ) {
+					continue;
+				}
 
-			if ( isset( $schema['source'] ) && is_string( $schema['source'] ) && '' !== $schema['source'] ) {
-				unset( $attrs[ $attr_name ] );
-				continue;
-			}
+				if ( isset( $schema['source'] ) && is_string( $schema['source'] ) && '' !== $schema['source'] ) {
+					unset( $attrs[ $attr_name ] );
+					continue;
+				}
 
-			if (
-				array_key_exists( 'default', $schema ) &&
-				array_key_exists( $attr_name, $attrs ) &&
-				self::normalize_value( $attrs[ $attr_name ] ) === self::normalize_value( $schema['default'] )
-			) {
-				unset( $attrs[ $attr_name ] );
+				if (
+					array_key_exists( 'default', $schema ) &&
+					array_key_exists( $attr_name, $attrs ) &&
+					self::normalize_value( $attrs[ $attr_name ] ) === self::normalize_value( $schema['default'] )
+				) {
+					unset( $attrs[ $attr_name ] );
+				}
 			}
+		}
+
+		// WordPress anchor support reads `anchor` from the root element's `id`
+		// on static blocks client-side without registering a PHP `source` schema.
+		if (
+			'' !== trim( $inner_html ) &&
+			array_key_exists( 'anchor', $attrs ) &&
+			is_array( $block_type->supports ) &&
+			! empty( $block_type->supports['anchor'] )
+		) {
+			unset( $attrs['anchor'] );
 		}
 
 		return $attrs;

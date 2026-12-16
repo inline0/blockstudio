@@ -201,7 +201,7 @@ class BsuiAccessibilityTest extends TestCase {
 			$this->assertSame( 'test/owner::context.value', $context['valueBinding'], $component );
 			$this->assertSame(
 				'callbacks.syncValue',
-				$tags->get_attribute( 'rating' === $component ? 'data-wp-watch' : 'data-wp-watch--controlled' ),
+				$tags->get_attribute( 'data-wp-watch' ),
 				$component
 			);
 
@@ -212,7 +212,11 @@ class BsuiAccessibilityTest extends TestCase {
 			$context = json_decode( $tags->get_attribute( 'data-wp-context' ), true );
 
 			$this->assertSame( '', $context['valueBinding'], $component );
-			$this->assertNull( $tags->get_attribute( 'data-wp-watch--controlled' ), $component );
+			$this->assertSame(
+				'rating' === $component ? 'callbacks.syncValue' : null,
+				$tags->get_attribute( 'data-wp-watch' ),
+				$component
+			);
 		}
 	}
 

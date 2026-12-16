@@ -32,7 +32,7 @@ test.describe('component-innerblocks-no-wrapper', () => {
   });
 
   test('add content', async () => {
-    await canvas.click('text=Type / to choose a block');
+    await canvas.click('[aria-label="Add default block"]');
     await page.keyboard.type('TEST$');
     await page.keyboard.press('Enter');
     await page.keyboard.type('TEST$');
