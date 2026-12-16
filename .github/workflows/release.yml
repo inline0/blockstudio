@@ -37,3 +37,40 @@ jobs:
         run: gh release upload "${{ github.event.release.tag_name }}" blockstudio.zip --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: Upload update feed
+        run: |
+          version="${TAG#v}"
+          requires="$(sed -n 's/^ \* Requires at least: *//p' blockstudio.php | head -n 1 | tr -d '\r')"
+          requires_php="$(sed -n 's/^ \* Requires PHP: *//p' blockstudio.php | head -n 1 | tr -d '\r')"
+          tested="$(sed -n 's/^Tested up to: *//p' readme.txt | head -n 1 | tr -d '\r')"
+          test -n "$version"
+          test -n "$requires"
+          test -n "$requires_php"
+          test -n "$tested"
+          jq -n \
+            --arg version "$version" \
+            --arg tag "$TAG" \
+            --arg requires "$requires" \
+            --arg requires_php "$requires_php" \
+            --arg tested "$tested" \
+            --arg published "$PUBLISHED" \
+            '{
+              name: "Blockstudio",
+              slug: "blockstudio",
+              version: $version,
+              download_url: "https://github.com/inline0/blockstudio/releases/download/\($tag)/blockstudio.zip",
+              homepage: "https://blockstudio.dev",
+              requires: $requires,
+              requires_php: $requires_php,
+              tested: $tested,
+              last_updated: $published,
+              sections: {
+                changelog: "<p><a href=\"https://github.com/inline0/blockstudio/releases/tag/\($tag)\">Release notes for \($tag)</a></p>"
+              }
+            }' > blockstudio.json
+          gh release upload "$TAG" blockstudio.json --clobber
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PUBLISHED: ${{ github.event.release.published_at }}
+          GH_TOKEN: ${{ github.token }}

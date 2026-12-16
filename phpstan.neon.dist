@@ -33,6 +33,3 @@ parameters:
     # supports but does not declare.
     - identifier: property.notFound
       message: '#Access to an undefined property WP_Block_Type::#'
-    # Provided by the update checker's concrete Vcs API subclasses.
-    - identifier: method.notFound
-      path: includes/classes/github-updater.php
