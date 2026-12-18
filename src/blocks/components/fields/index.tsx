@@ -47,6 +47,7 @@ import {
   getDefaults,
   getRepeaterRowDefaults,
 } from '@/blocks/utils/get-defaults';
+import { getFieldValue } from '@/blocks/utils/get-field-value';
 import { isAllowedToRender } from '@/blocks/utils/is-allowed-to-render';
 import {
   findOption,
@@ -160,7 +161,16 @@ export const Fields = ({
     // WPML metadata must not become a native HTML translate attribute.
     delete props.translate;
 
-    let v = (attributes.blockstudio?.attributes as Any)?.[item.id];
+    // Row fields are read from their row below and share ids with top-level
+    // fields, so only top-level fields fall back to the declared default.
+    let v =
+      repeaterId === ''
+        ? getFieldValue(
+            item,
+            attributes.blockstudio?.attributes as Any,
+            defaults,
+          )
+        : (attributes.blockstudio?.attributes as Any)?.[item.id];
     let val = v?.value;
     const key = `blockstudio.attributes.${repeaterId}`;
 

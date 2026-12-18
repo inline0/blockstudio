@@ -929,6 +929,52 @@ Blockstudio\Pages::store_successful_source_identity(
 Ordinary WP-CLI bootstrap only registers persisted collection post types and
 rewrites. It does not discover or synchronize pages.
 
+## Exporting and Single-Page Sync
+
+When WordPress becomes the primary home for a page after its initial sync, you
+can export one page from the database back to a folder, inspect what a sync
+would write, edit the files, and sync only that folder back without pruning
+other pages:
+
+```bash
+wp bs pages export about --dir=/tmp/about
+wp bs pages preview --dir=/tmp/about
+wp bs pages sync --dir=/tmp/about --authoritative
+```
+
+The target `--dir` may live outside the active theme. `wp bs pages export`
+accepts a synced page name, full key, or WordPress post ID, and writes
+`page.json` and `index.php` into the folder.
+
+By default (`--markup=auto`), Blockstudio writes `index.php` in block-tag form
+and verifies that its own sync parser reproduces equivalent blocks. Equivalence
+sets aside the five differences the WordPress block editor introduces on save:
+
+- whitespace between blocks and inside container wrappers
+- attribute key order, such as `__BLOCKSTUDIO_KEY` moving from first to last
+- attributes equal to a block type's registered default value (such as a heading's `"level": 2`)
+- `&nbsp;` written as an HTML entity on one side and as a non-breaking space character on the other
+- attributes WordPress reads from block markup (`source`)
+
+When a block cannot round-trip equivalently in tag form (for example, custom
+static markup or alignment classes synthesized by the editor), `--markup=auto`
+falls back to serialized WordPress block markup (`blocks`) and names the blocks
+that triggered the fallback. Pass `--markup=tags` to fail with an error naming
+those blocks instead of falling back, or `--markup=blocks` to write serialized
+block markup directly.
+
+`wp bs pages preview --dir=<folder>` parses and serializes one page folder
+without writing to WordPress. Use `--format=raw` (default) for the serialized
+block markup or `--format=json` for parsed blocks and `droppedAttributes`.
+
+`wp bs pages sync --dir=<folder>` reconciles only that folder and never prunes
+other managed pages or overwrites the global deployment source identity. Pass
+`--post=<id>` to update a specific post explicitly, `--authoritative` to
+replace keyed block content and bypass locks, or `--force` to rewrite even when
+fingerprints match. Existing `post_parent`, collection routing, and layout
+metadata on the target post are preserved when the single folder does not
+redefine them.
+
 ## Post ID Pinning
 
 By default, WordPress auto-assigns post IDs. If a page is deleted and re-created, the ID changes, breaking external references like menus or hardcoded links.
@@ -1278,6 +1324,21 @@ $report = Blockstudio\Pages::reconcile([
 
 // Store this only after the matching static artifact and routes verify.
 Blockstudio\Pages::store_successful_source_identity($report['sourceIdentity']);
+
+// Export a page (by post ID or synced name/key) to a folder outside or inside the theme.
+$exported = Blockstudio\Pages::export(42, '/tmp/about');
+
+// Preview the parsed blocks and serialized content a page folder would sync, without writing.
+$preview = Blockstudio\Pages::preview('/tmp/about');
+
+// Sync one page folder without pruning other pages.
+$synced = Blockstudio\Pages::sync_folder('/tmp/about', [
+  'post_id' => 42,
+  'authoritative' => true,
+]);
+
+// Compare two parsed block arrays under round-trip export equivalence.
+$same = Blockstudio\Page_Exporter::blocks_equivalent($expectedBlocks, $actualBlocks);
 
 // Lock a page against non-authoritative reconciliation.
 Blockstudio\Pages::lock('about');

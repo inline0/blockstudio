@@ -5,9 +5,12 @@
     "require": {
         "php": ">=8.2",
         "timber/timber": "^2.0",
-        "jenssegers/blade": "^1.4"
+        "illuminate/view": "^11.0 || ^12.0"
     },
     "config": {
-        "optimize-autoloader": true
+        "optimize-autoloader": true,
+        "platform": {
+            "php": "8.2.0"
+        }
     }
 }

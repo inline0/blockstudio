@@ -15,7 +15,6 @@ use BlockstudioVendor\League\CommonMark\Parser\Block\BlockStart;
 use BlockstudioVendor\League\CommonMark\Parser\Block\BlockStartParserInterface;
 use BlockstudioVendor\League\CommonMark\Parser\Cursor;
 use BlockstudioVendor\League\CommonMark\Parser\MarkdownParserStateInterface;
-use BlockstudioVendor\League\CommonMark\Util\RegexHelper;
 final class ThematicBreakStartParser implements BlockStartParserInterface
 {
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
@@ -23,8 +22,13 @@ final class ThematicBreakStartParser implements BlockStartParserInterface
         if ($cursor->isIndented()) {
             return BlockStart::none();
         }
-        $match = RegexHelper::matchAt(RegexHelper::REGEX_THEMATIC_BREAK, $cursor->getLine(), $cursor->getNextNonSpacePosition());
-        if ($match === null) {
+        // No regex here: a line of markers can be long enough to hit PCRE's limits
+        $rest = \ltrim(\substr($cursor->getLine(), $cursor->getBytePosition()), " \t");
+        $marker = $rest[0] ?? '';
+        if ($marker !== '*' && $marker !== '-' && $marker !== '_') {
+            return BlockStart::none();
+        }
+        if (\strspn($rest, $marker . " \t") !== \strlen($rest) || \substr_count($rest, $marker) < 3) {
             return BlockStart::none();
         }
         // Advance to the end of the string, consuming the entire line (of the thematic break)

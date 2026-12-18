@@ -2538,6 +2538,225 @@ class Pages {
 	}
 
 	/**
+	 * Export one WordPress page into a page folder (`page.json` and `index.php`).
+	 *
+	 * The target folder may live outside the active theme. By default (`format => 'auto'`),
+	 * exports blocks in Blockstudio tag form whenever round-trip verification confirms
+	 * equivalent blocks, falling back to serialized WordPress block markup otherwise.
+	 *
+	 * @since 7.7.16
+	 *
+	 * @param int|string|\WP_Post $page   Post ID, WP_Post, or synced page key/name.
+	 * @param string              $folder Target directory path.
+	 * @param array               $args   Optional `format` (`auto`|`tags`|`blocks`) and `verify` (`bool`).
+	 *
+	 * @return array|\WP_Error Export report or WP_Error on failure.
+	 */
+	public static function export( int|string|\WP_Post $page, string $folder, array $args = array() ): array|\WP_Error {
+		return Page_Exporter::export( $page, $folder, $args );
+	}
+
+	/**
+	 * Preview what syncing a single page folder would write without touching WordPress.
+	 *
+	 * The folder may live outside the active theme and must describe one page.
+	 *
+	 * @since 7.7.16
+	 *
+	 * @param string $folder Directory containing `page.json` or standalone `index.md`.
+	 *
+	 * @return array|\WP_Error Preview report (`page`, `blocks`, `content`, `droppedAttributes`) or WP_Error.
+	 */
+	public static function preview( string $folder ): array|\WP_Error {
+		$page_data = self::discover_folder_page( $folder );
+		if ( is_wp_error( $page_data ) ) {
+			return $page_data;
+		}
+
+		$sync    = new Page_Sync();
+		$preview = $sync->preview( $page_data );
+
+		return array(
+			'page'              => $page_data,
+			'blocks'            => $preview['blocks'],
+			'content'           => $preview['content'],
+			'droppedAttributes' => $preview['dropped_attributes'],
+		);
+	}
+
+	/**
+	 * Sync a single page folder without pruning other pages.
+	 *
+	 * The folder may live outside the active theme. Pass `post_id` or `existing`
+	 * in `$args` to target an existing WordPress post explicitly.
+	 *
+	 * @since 7.7.16
+	 *
+	 * @param string $folder Directory containing `page.json` or standalone `index.md`.
+	 * @param array  $args   Optional `post_id`, `existing`, `authoritative`, `always_update`.
+	 *
+	 * @return array|\WP_Error Single-page sync report or WP_Error on failure.
+	 */
+	public static function sync_folder( string $folder, array $args = array() ): array|\WP_Error {
+		self::register_runtime_hooks();
+
+		$page_data = self::discover_folder_page( $folder );
+		if ( is_wp_error( $page_data ) ) {
+			return $page_data;
+		}
+
+		$existing = null;
+		if ( isset( $args['existing'] ) && $args['existing'] instanceof \WP_Post ) {
+			$existing = $args['existing'];
+		} elseif ( isset( $args['post_id'] ) && '' !== (string) $args['post_id'] ) {
+			$post_id  = (int) $args['post_id'];
+			$existing = $post_id > 0 ? get_post( $post_id ) : null;
+			if ( ! $existing instanceof \WP_Post ) {
+				return new \WP_Error( 'post_not_found', sprintf( 'Post %d does not exist.', $post_id ) );
+			}
+		} elseif ( ! empty( $page_data['postId'] ) ) {
+			$candidate = get_post( (int) $page_data['postId'] );
+			if ( $candidate instanceof \WP_Post ) {
+				$existing = $candidate;
+			}
+		}
+
+		if ( $existing instanceof \WP_Post ) {
+			$existing_collection = (string) get_post_meta( $existing->ID, '_blockstudio_page_collection', true );
+			$existing_key        = (string) get_post_meta( $existing->ID, '_blockstudio_page_key', true );
+			$existing_path       = (string) get_post_meta( $existing->ID, '_blockstudio_page_path', true );
+			$existing_parent_key = (string) get_post_meta( $existing->ID, '_blockstudio_page_parent_key', true );
+			$existing_layout     = Page_Paths::from_meta( $existing->ID, '_blockstudio_page_layout' );
+			$existing_layout_rnd = (string) get_post_meta( $existing->ID, '_blockstudio_page_layout_renderer', true );
+
+			if ( empty( $page_data['collection'] ) && '' !== $existing_collection ) {
+				$page_data['collection'] = $existing_collection;
+				if ( '' !== $existing_key && $existing_key === (string) $page_data['name'] ) {
+					$page_data['collection_scope'] = 'site';
+				}
+				if ( '' !== $existing_path ) {
+					$page_data['path'] = $existing_path;
+				}
+			}
+
+			if ( empty( $page_data['parent_key'] ) && '' !== $existing_parent_key && (int) $existing->post_parent > 0 ) {
+				$parent_post = get_post( (int) $existing->post_parent );
+				if ( $parent_post instanceof \WP_Post && ! in_array( $parent_post->post_status, array( 'trash', 'auto-draft' ), true ) ) {
+					$page_data['parent_key'] = $existing_parent_key;
+				}
+			}
+
+			if ( empty( $page_data['layout_path'] ) && '' !== $existing_layout ) {
+				$page_data['layout_path'] = $existing_layout;
+				if ( '' !== $existing_layout_rnd ) {
+					$page_data['layout_renderer'] = $existing_layout_rnd;
+				}
+			}
+		}
+
+		$sync   = new Page_Sync();
+		$result = $sync->reconcile(
+			$page_data,
+			array(
+				'existing'        => $existing,
+				'authoritative'   => ! empty( $args['authoritative'] ),
+				'always_update'   => ! empty( $args['always_update'] ),
+				'preserve_parent' => true,
+			)
+		);
+
+		if ( $result['error'] instanceof \WP_Error ) {
+			return $result['error'];
+		}
+
+		$status = in_array( $result['status'], array( 'created', 'updated', 'unchanged', 'failed' ), true ) ? $result['status'] : 'failed';
+		if ( $result['locked'] ) {
+			$status = 'locked';
+		}
+
+		if ( 'failed' === $status ) {
+			return new \WP_Error( 'reconcile_failed', 'The page folder could not be synchronized.' );
+		}
+
+		$final_key = (string) ( $page_data['key'] ?? $page_data['name'] );
+		if ( ! empty( $page_data['collection'] ) && 'site' !== ( $page_data['collection_scope'] ?? null ) ) {
+			$final_key = Page_Discovery::page_key( (string) $page_data['collection'], (string) $page_data['name'] );
+		}
+
+		return array(
+			'name'              => (string) $page_data['name'],
+			'key'               => $final_key,
+			'status'            => $status,
+			'contentType'       => is_scalar( $page_data['contentType'] ?? null ) ? (string) $page_data['contentType'] : 'php',
+			'postId'            => (int) $result['post_id'],
+			'locked'            => (bool) $result['locked'],
+			'preserved'         => (bool) $result['preserved'],
+			'overwritten'       => $result['overwritten'],
+			'droppedAttributes' => $result['dropped_attributes'],
+		);
+	}
+
+	/**
+	 * Discover a single page definition from an arbitrary folder path.
+	 *
+	 * @param string $folder Page directory path.
+	 *
+	 * @return array|\WP_Error Normalized page data or WP_Error.
+	 */
+	private static function discover_folder_page( string $folder ): array|\WP_Error {
+		$folder = trim( $folder );
+		if ( '' === $folder || str_contains( $folder, "\0" ) ) {
+			return new \WP_Error( 'invalid_page_folder', 'A valid page folder path is required.' );
+		}
+
+		$normalized = untrailingslashit( wp_normalize_path( $folder ) );
+		if ( ! is_dir( $normalized ) ) {
+			return new \WP_Error( 'invalid_page_folder', sprintf( 'Page folder "%s" does not exist or is not a directory.', $normalized ) );
+		}
+
+		$discovery = new Page_Discovery();
+		$pages     = $discovery->discover( $normalized );
+		$errors    = $discovery->get_errors();
+
+		if ( array() !== $errors ) {
+			$messages = array_values(
+				array_filter(
+					array_map(
+						static fn ( array $error ): string => (string) ( $error['message'] ?? '' ),
+						$errors
+					)
+				)
+			);
+
+			return new \WP_Error(
+				(string) ( $errors[0]['code'] ?? 'discovery_failed' ),
+				array() !== $messages ? implode( ' ', $messages ) : 'The page folder could not be discovered.',
+				array( 'errors' => $errors )
+			);
+		}
+
+		if ( array() === $pages ) {
+			return new \WP_Error( 'page_not_found', sprintf( 'No page definition found in "%s".', $normalized ) );
+		}
+
+		if ( count( $pages ) > 1 ) {
+			return new \WP_Error(
+				'multiple_pages_found',
+				sprintf( 'Expected one page in "%s", found %d.', $normalized, count( $pages ) )
+			);
+		}
+
+		$page_data = reset( $pages );
+		if ( '' === (string) ( $page_data['source_path'] ?? '' ) ) {
+			$page_data['source_path'] = is_string( $page_data['directory'] ?? null ) && '' !== $page_data['directory']
+				? $page_data['directory']
+				: $normalized;
+		}
+
+		return $page_data;
+	}
+
+	/**
 	 * Reset the pages system (mainly for testing).
 	 *
 	 * @return void

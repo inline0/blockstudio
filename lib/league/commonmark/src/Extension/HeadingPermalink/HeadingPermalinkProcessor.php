@@ -60,6 +60,11 @@ final class HeadingPermalinkProcessor implements EnvironmentAwareInterface
         $text = StringContainerHelper::getChildText($heading, [RawMarkupContainerInterface::class]);
         $slug = $this->slugNormalizer->normalize($text, ['node' => $heading, 'length' => $slugLength]);
         if ($applyToHeading) {
+            // The id may have been set by other code, so it isn't guaranteed to be a usable string
+            $existingId = $heading->data->has('attributes/id') ? $heading->data->get('attributes/id') : null;
+            if (\is_string($existingId) && $existingId !== '') {
+                $slug = $existingId;
+            }
             $heading->data->set('attributes/id', $idPrefix . $slug);
         }
         if ($headingClass !== '') {

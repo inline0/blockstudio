@@ -92,38 +92,16 @@ provided by another plugin or theme. Install your own Composer dependency if
 your application uses one of those libraries directly; Blockstudio's bundled
 copies are internal, not a public PHP API.
 
-### Authenticated Update Checks
+### Update Checks
 
-Manual installations check GitHub anonymously by default. Several sites sharing
-one outbound IP can exhaust GitHub's anonymous API allowance and receive HTTP
-403 responses when checking for updates. From 7.7.4, configure a GitHub personal
-access token in `wp-config.php`, before WordPress loads:
+From 7.7.16, manual installations read a small release metadata feed
+(`blockstudio.json`) attached to each GitHub release instead of querying the
+GitHub REST API. Update checks use one request and no longer hit GitHub's
+anonymous API rate limit on shared hosting, so no GitHub token is required.
 
-```php
-define('BLOCKSTUDIO_GITHUB_TOKEN', 'your-github-token');
-```
-
-The token only needs access to public repository information. Do not grant write
-permissions. Keep it in server-side configuration, out of version control and
-out of `blockstudio.json`, block attributes, and frontend code. The updater
-passes it to its bundled GitHub client for authenticated checks and release
-downloads. Requests to unrelated repositories and other download hosts do not
-receive the token.
-
-For environment-managed secrets, an MU plugin can supply or override the token:
-
-```php
-<?php
-add_filter('blockstudio/updater/token', function ($token) {
-  return getenv('BLOCKSTUDIO_GITHUB_TOKEN') ?: $token;
-});
-```
-
-The filter runs when Blockstudio initializes its updater, before the theme
-loads. Register it in an MU plugin rather than `functions.php`. Returning an
-empty string disables authentication even when the constant is defined. Empty
-or non-string values leave checks anonymous. Tokens are optional; without one,
-existing update behavior is unchanged. Composer installations still use
+Sites that configured `BLOCKSTUDIO_GITHUB_TOKEN` or the
+`blockstudio/updater/token` filter on earlier releases continue working and can
+safely remove them; they are no longer read. Composer installations still use
 Composer for updates and do not initialize this updater.
 
 ## Creating Your First Block
@@ -12192,6 +12170,52 @@ Blockstudio\Pages::store_successful_source_identity(
 Ordinary WP-CLI bootstrap only registers persisted collection post types and
 rewrites. It does not discover or synchronize pages.
 
+## Exporting and Single-Page Sync
+
+When WordPress becomes the primary home for a page after its initial sync, you
+can export one page from the database back to a folder, inspect what a sync
+would write, edit the files, and sync only that folder back without pruning
+other pages:
+
+```bash
+wp bs pages export about --dir=/tmp/about
+wp bs pages preview --dir=/tmp/about
+wp bs pages sync --dir=/tmp/about --authoritative
+```
+
+The target `--dir` may live outside the active theme. `wp bs pages export`
+accepts a synced page name, full key, or WordPress post ID, and writes
+`page.json` and `index.php` into the folder.
+
+By default (`--markup=auto`), Blockstudio writes `index.php` in block-tag form
+and verifies that its own sync parser reproduces equivalent blocks. Equivalence
+sets aside the five differences the WordPress block editor introduces on save:
+
+- whitespace between blocks and inside container wrappers
+- attribute key order, such as `__BLOCKSTUDIO_KEY` moving from first to last
+- attributes equal to a block type's registered default value (such as a heading's `"level": 2`)
+- `&nbsp;` written as an HTML entity on one side and as a non-breaking space character on the other
+- attributes WordPress reads from block markup (`source`)
+
+When a block cannot round-trip equivalently in tag form (for example, custom
+static markup or alignment classes synthesized by the editor), `--markup=auto`
+falls back to serialized WordPress block markup (`blocks`) and names the blocks
+that triggered the fallback. Pass `--markup=tags` to fail with an error naming
+those blocks instead of falling back, or `--markup=blocks` to write serialized
+block markup directly.
+
+`wp bs pages preview --dir=<folder>` parses and serializes one page folder
+without writing to WordPress. Use `--format=raw` (default) for the serialized
+block markup or `--format=json` for parsed blocks and `droppedAttributes`.
+
+`wp bs pages sync --dir=<folder>` reconciles only that folder and never prunes
+other managed pages or overwrites the global deployment source identity. Pass
+`--post=<id>` to update a specific post explicitly, `--authoritative` to
+replace keyed block content and bypass locks, or `--force` to rewrite even when
+fingerprints match. Existing `post_parent`, collection routing, and layout
+metadata on the target post are preserved when the single folder does not
+redefine them.
+
 ## Post ID Pinning
 
 By default, WordPress auto-assigns post IDs. If a page is deleted and re-created, the ID changes, breaking external references like menus or hardcoded links.
@@ -12541,6 +12565,21 @@ $report = Blockstudio\Pages::reconcile([
 
 // Store this only after the matching static artifact and routes verify.
 Blockstudio\Pages::store_successful_source_identity($report['sourceIdentity']);
+
+// Export a page (by post ID or synced name/key) to a folder outside or inside the theme.
+$exported = Blockstudio\Pages::export(42, '/tmp/about');
+
+// Preview the parsed blocks and serialized content a page folder would sync, without writing.
+$preview = Blockstudio\Pages::preview('/tmp/about');
+
+// Sync one page folder without pruning other pages.
+$synced = Blockstudio\Pages::sync_folder('/tmp/about', [
+  'post_id' => 42,
+  'authoritative' => true,
+]);
+
+// Compare two parsed block arrays under round-trip export equivalence.
+$same = Blockstudio\Page_Exporter::blocks_equivalent($expectedBlocks, $actualBlocks);
 
 // Lock a page against non-authoritative reconciliation.
 Blockstudio\Pages::lock('about');
@@ -17566,6 +17605,13 @@ updated file with the theme or plugin. Regenerate configurations made before
 7.7.5 to include attachment-ID declarations. Content that existed before shows new
 fields for translation once its original is updated, as described in the WPML
 guide above.
+
+WPML does not read the file at the moment it is written. Since WPML 5.4.0,
+WP-CLI and cron requests pick up a file that a deployment changed, and
+`wp wpml config reload` reads every `wpml-config.xml` file again at a step you
+choose, for example at the end of a deployment script. See the
+WPML 5.4.0 changelog. Until then WPML
+works with the declarations it read before.
 
 With `--file`, the command creates a missing file. In an existing file, it
 replaces only the text between `<!-- blockstudio:start -->` and

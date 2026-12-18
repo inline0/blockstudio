@@ -10,50 +10,41 @@ namespace Blockstudio;
 use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5\PucFactory;
 
 /**
- * Checks GitHub releases for plugin updates using plugin-update-checker.
+ * Checks the GitHub release metadata feed for plugin updates using plugin-update-checker.
  *
  * @since 7.0.0
  */
 class Github_Updater {
 
 	/**
+	 * Release metadata feed URL.
+	 *
+	 * @since 7.7.16
+	 */
+	public const METADATA_URL = 'https://github.com/inline0/blockstudio/releases/latest/download/blockstudio.json';
+
+	/**
 	 * Constructor.
 	 */
 	public function __construct() {
 		$update_checker = PucFactory::buildUpdateChecker(
-			'https://github.com/inline0/blockstudio/',
+			self::METADATA_URL,
 			BLOCKSTUDIO_FILE,
 			'blockstudio'
 		);
 
-		/**
-		 * Filter the GitHub token used by the built-in updater.
-		 *
-		 * Register before Blockstudio loads, for example in an MU plugin.
-		 *
-		 * @since 7.7.4
-		 *
-		 * @param string $token Token from BLOCKSTUDIO_GITHUB_TOKEN, or an empty string.
-		 */
-		$token = apply_filters(
-			'blockstudio/updater/token',
-			defined( 'BLOCKSTUDIO_GITHUB_TOKEN' ) ? BLOCKSTUDIO_GITHUB_TOKEN : ''
-		);
-
-		if ( is_string( $token ) && '' !== trim( $token ) ) {
-			$update_checker->setAuthentication( trim( $token ) );
+		if ( method_exists( $update_checker, 'addResultFilter' ) ) {
+			$update_checker->addResultFilter(
+				function ( $info ) {
+					if ( is_object( $info ) ) {
+						$info->icons = array(
+							'svg'     => BLOCKSTUDIO_URL . 'includes/assets/icon.svg',
+							'default' => BLOCKSTUDIO_URL . 'includes/assets/icon.png',
+						);
+					}
+					return $info;
+				}
+			);
 		}
-
-		$update_checker->getVcsApi()->enableReleaseAssets();
-
-		$update_checker->addResultFilter(
-			function ( $info ) {
-				$info->icons = array(
-					'svg'     => BLOCKSTUDIO_URL . 'includes/assets/icon.svg',
-					'default' => BLOCKSTUDIO_URL . 'includes/assets/icon.png',
-				);
-				return $info;
-			}
-		);
 	}
 }

@@ -1,9 +1,9 @@
 === blockstudio ===
 Contributors: dnnsjsk
 Requires at least: 6.7
-Tested up to: 7.0.0
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 7.7.15
+Stable tag: 7.7.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -53,6 +53,15 @@ Download the latest release zip from [GitHub Releases](https://github.com/inline
 * [Getting Started](https://blockstudio.dev/docs/getting-started)
 
 == Changelog ==
+
+= 7.7.16 =
+* New: `wp bs pages export` and `Pages::export()` write a WordPress page back to a page folder with round-trip verification, alongside `wp bs pages preview`, `Pages::preview()`, and single-folder `wp bs pages sync --dir=<folder>` / `Pages::sync_folder()` (#216)
+* Fix: imported block comments with flat `richtext` and `wysiwyg` values hydrate in the editor instead of being cleared on save (#214)
+* Fix: editor field panels display declared defaults for fields absent from partially stored blocks instead of treating them as empty (#217, #218)
+* Fix: the built-in updater reads a release metadata feed (`blockstudio.json`) attached to each GitHub release instead of querying the GitHub REST API, avoiding anonymous rate-limit errors on shared hosting without requiring a token (#219)
+* Fix: WordPress 7.2 compatibility for bundled UI controlled bindings (`data-wp-watch` without unsupported directive suffixes) and KSES-normalized post content comparisons during page resyncs
+* Security: bundled `league/commonmark` is updated to 2.10.12 (#220)
+* Docs: clarify when WPML picks up an updated `wpml-config.xml` file and document `wp wpml config reload` (#215)
 
 = 7.7.15 =
 * Fix: imported block comments with flat field values retain selections and hydrate the editor correctly, saving subsequent edits in the existing nested format without changing WordPress-owned attributes (#208)

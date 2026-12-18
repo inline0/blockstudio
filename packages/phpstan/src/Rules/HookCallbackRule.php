@@ -177,7 +177,6 @@ final class HookCallbackRule implements Rule
         'blockstudio/ui/directories',
         'blockstudio/ui/examples',
         'blockstudio/ui/inventory',
-        'blockstudio/updater/token',
         'blockstudio/url',
         'blockstudio/wpml/config/label',
     ];

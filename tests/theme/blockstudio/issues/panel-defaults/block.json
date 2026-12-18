@@ -1,0 +1,29 @@
+{
+  "$schema": "https://blockstudio.dev/schema/block",
+  "apiVersion": 3,
+  "name": "blockstudio/issue-217",
+  "title": "Panel defaults",
+  "category": "blockstudio-test-native",
+  "blockstudio": {
+    "attributes": [
+      { "id": "heading", "type": "text", "label": "Heading" },
+      {
+        "id": "parts",
+        "type": "checkbox",
+        "label": "Parts",
+        "default": ["one", "two"],
+        "options": [
+          { "value": "one", "label": "One" },
+          { "value": "two", "label": "Two" },
+          { "value": "three", "label": "Three" }
+        ]
+      },
+      {
+        "id": "labels",
+        "type": "toggle",
+        "label": "Show the labels",
+        "default": true
+      }
+    ]
+  }
+}

@@ -22,7 +22,7 @@ $percent     = $max > $min ? ( ( $value - $min ) / ( $max - $min ) ) * 100 : 0;
 		'orientation' => $orientation,
 	) ) ); ?>'
 	<?php if ( $on_change ) echo 'data-wp-on--change="' . esc_attr( $on_change ) . '"'; ?>
-	<?php if ( ! empty( $a['value'] ) ) echo 'data-wp-watch--controlled="callbacks.syncValue"'; ?>
+	<?php if ( ! empty( $a['value'] ) ) echo 'data-wp-watch="callbacks.syncValue"'; ?>
 >
 	<div
 		data-bsui-focus

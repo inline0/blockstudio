@@ -293,7 +293,7 @@ add_filter(
 			return $value;
 		}
 
-		if ( ! class_exists( '\Jenssegers\Blade\Blade' ) ) {
+		if ( ! \Blockstudio\Blade_Renderer::available() ) {
 			return 'Error: Blade class not found.';
 		}
 
@@ -305,14 +305,13 @@ add_filter(
 			return $value;
 		}
 
-		$blade = new \Jenssegers\Blade\Blade( $blade_path, sys_get_temp_dir() );
-
 		$template_name = $blade_data['templates'][ $block->name ] ?? '';
 		if ( empty( $template_name ) ) {
 			return $value;
 		}
 
-		return $blade->render(
+		return \Blockstudio\Blade_Renderer::render(
+			$blade_path,
 			$template_name,
 			array(
 				'a'          => $data['attributes'],

@@ -8,9 +8,8 @@
 use Blockstudio\Github_Updater;
 use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5\PucFactory;
 use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Plugin\PluginInfo;
-use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Vcs\GitHubApi;
-use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Vcs\PluginUpdateChecker;
-use PHPUnit\Framework\Attributes\DataProvider;
+use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Plugin\UpdateChecker;
+use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Vcs\PluginUpdateChecker as VcsPluginUpdateChecker;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -28,97 +27,141 @@ class GithubUpdaterTest extends TestCase {
 
 	protected function tearDown(): void {
 		$GLOBALS['wp_filter'] = $this->saved_hooks;
-		$this->saved_hooks = array();
+		$this->saved_hooks    = array();
 		parent::tearDown();
 	}
 
-	public function test_updater_without_a_token_keeps_requests_anonymous(): void {
-		$this->assertFalse( defined( 'BLOCKSTUDIO_GITHUB_TOKEN' ) );
-		$this->assert_request_token( $this->create_updater_api(), null );
+	public function test_updater_uses_the_release_metadata_feed_instead_of_the_github_api(): void {
+		$checker = $this->create_updater();
+
+		$this->assertInstanceOf( UpdateChecker::class, $checker );
+		$this->assertNotInstanceOf( VcsPluginUpdateChecker::class, $checker );
+		$this->assertSame( Github_Updater::METADATA_URL, $checker->metadataUrl );
 	}
 
-	#[DataProvider( 'filtered_tokens' )]
-	public function test_token_filter_authenticates_only_nonempty_strings( mixed $value, ?string $expected ): void {
-		$filter = static fn() => $value;
-		add_filter( 'blockstudio/updater/token', $filter );
+	public function test_updater_requests_release_feed_parses_metadata_and_attaches_icons(): void {
+		$checker  = $this->create_updater();
+		$requests = array();
+		$payload  = wp_json_encode(
+			array(
+				'name'         => 'Blockstudio',
+				'slug'         => 'blockstudio',
+				'version'      => '7.7.99',
+				'download_url' => 'https://github.com/inline0/blockstudio/releases/download/v7.7.99/blockstudio.zip',
+				'homepage'     => 'https://blockstudio.dev',
+				'requires'     => '6.7',
+				'requires_php' => '8.2',
+				'tested'       => '7.0.0',
+				'last_updated' => '2026-12-16T10:00:00Z',
+				'sections'     => array(
+					'changelog' => '<p><a href="https://github.com/inline0/blockstudio/releases/tag/v7.7.99">Release notes for v7.7.99</a></p>',
+				),
+			)
+		);
+
+		$intercept = static function ( $preempt, $args, $url ) use ( &$requests, $payload ) {
+			$requests[] = array(
+				'url'  => $url,
+				'args' => $args,
+			);
+			return array(
+				'headers'  => array(),
+				'body'     => $payload,
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+			);
+		};
+
+		add_filter( 'pre_http_request', $intercept, 10, 3 );
 		try {
-			$this->assert_request_token( $this->create_updater_api(), $expected );
+			$info = $checker->requestInfo();
+			$this->assertInstanceOf( PluginInfo::class, $info );
+			$this->assertCount( 1, $requests );
+			$this->assertStringStartsWith( Github_Updater::METADATA_URL, $requests[0]['url'] );
+			$this->assertStringNotContainsString( 'api.github.com', $requests[0]['url'] );
+			$this->assertArrayNotHasKey( 'Authorization', $requests[0]['args']['headers'] ?? array() );
+			$this->assertSame( '7.7.99', $info->version );
+			$this->assertSame( 'https://github.com/inline0/blockstudio/releases/download/v7.7.99/blockstudio.zip', $info->download_url );
+			$this->assertSame( '6.7', $info->requires );
+			$this->assertSame( '8.2', $info->requires_php );
+			$this->assertSame( '7.0.0', $info->tested );
+			$this->assertSame( '2026-12-16T10:00:00Z', $info->last_updated );
+			$this->assertSame( BLOCKSTUDIO_URL . 'includes/assets/icon.svg', $info->icons['svg'] );
+			$this->assertSame( BLOCKSTUDIO_URL . 'includes/assets/icon.png', $info->icons['default'] );
 		} finally {
-			remove_filter( 'blockstudio/updater/token', $filter );
+			remove_filter( 'pre_http_request', $intercept, 10 );
 		}
 	}
 
-	public static function filtered_tokens(): array {
-		return array(
-			'token'          => array( 'test-filter-token', 'test-filter-token' ),
-			'trimmed token'  => array( '  test-filter-token  ', 'test-filter-token' ),
-			'empty'          => array( '', null ),
-			'whitespace'     => array( '   ', null ),
-			'false'          => array( false, null ),
-			'null'           => array( null, null ),
-			'number'         => array( 123, null ),
-			'array'          => array( array( 'token' => 'not-supported' ), null ),
-			'object'         => array( (object) array( 'token' => 'not-supported' ), null ),
-		);
+	public function test_updater_handles_missing_feed_without_errors(): void {
+		$checker            = $this->create_updater();
+		$checker->debugMode = false;
+		$intercept          = static function () {
+			return array(
+				'headers'  => array(),
+				'body'     => '',
+				'response' => array(
+					'code'    => 404,
+					'message' => 'Not Found',
+				),
+				'cookies'  => array(),
+			);
+		};
+
+		add_filter( 'pre_http_request', $intercept, 10 );
+		try {
+			$this->assertNull( $checker->requestInfo() );
+		} finally {
+			remove_filter( 'pre_http_request', $intercept, 10 );
+		}
 	}
 
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState(false)]
-	public function test_constant_supplies_the_default_and_filter_can_override_or_disable_it(): void {
-		define( 'BLOCKSTUDIO_GITHUB_TOKEN', '  test-constant-token  ' );
-		$this->assert_request_token( $this->create_updater_api(), 'test-constant-token' );
-
-		$received = null;
-		$filter = static function ( $token ) use ( &$received ) {
-			$received = $token;
-			return 'test-override-token';
+	public function test_legacy_github_token_constant_and_filter_are_ignored(): void {
+		define( 'BLOCKSTUDIO_GITHUB_TOKEN', 'legacy-token' );
+		$filter_called = false;
+		$filter        = static function ( $token ) use ( &$filter_called ) {
+			$filter_called = true;
+			return $token;
 		};
 		add_filter( 'blockstudio/updater/token', $filter );
+
+		$requests  = array();
+		$intercept = static function ( $preempt, $args, $url ) use ( &$requests ) {
+			$requests[] = array(
+				'url'  => $url,
+				'args' => $args,
+			);
+			return array(
+				'headers'  => array(),
+				'body'     => '{"name":"Blockstudio","version":"7.7.99"}',
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $intercept, 10, 3 );
+
 		try {
-			$this->assert_request_token( $this->create_updater_api(), 'test-override-token' );
-			$this->assertSame( BLOCKSTUDIO_GITHUB_TOKEN, $received );
+			$checker = $this->create_updater();
+			$info    = $checker->requestInfo();
+			$this->assertInstanceOf( PluginInfo::class, $info );
+			$this->assertFalse( $filter_called );
+			$this->assertCount( 1, $requests );
+			$this->assertArrayNotHasKey( 'Authorization', $requests[0]['args']['headers'] ?? array() );
 		} finally {
-			remove_filter( 'blockstudio/updater/token', $filter );
-		}
-
-		add_filter( 'blockstudio/updater/token', '__return_empty_string' );
-		try {
-			$this->assert_request_token( $this->create_updater_api(), null );
-		} finally {
-			remove_filter( 'blockstudio/updater/token', '__return_empty_string' );
-		}
-	}
-
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState(false)]
-	public function test_invalid_constant_does_not_enable_authentication(): void {
-		define( 'BLOCKSTUDIO_GITHUB_TOKEN', array( 'token' => 'not-supported' ) );
-		$this->assert_request_token( $this->create_updater_api(), null );
-	}
-
-	public function test_release_download_authentication_is_limited_to_the_repository_and_removed_on_redirect(): void {
-		$filter = static fn() => 'test-download-token';
-		add_filter( 'blockstudio/updater/token', $filter );
-		try {
-			$api = $this->create_updater_api();
-			$args = $api->setUpdateDownloadHeaders( array( 'headers' => array() ), 'https://api.github.com/repos/inline0/blockstudio/releases/assets/123' );
-			$this->assertSame( 'Basic ' . base64_encode( 'inline0:test-download-token' ), $args['headers']['Authorization'] );
-			$this->assertSame( 'application/octet-stream', $args['headers']['Accept'] );
-
-			foreach ( array( 'https://api.github.com/repos/other/plugin/releases/assets/123', 'https://example.org/plugin.zip' ) as $url ) {
-				$unrelated = $api->setUpdateDownloadHeaders( array( 'headers' => array() ), $url );
-				$this->assertArrayNotHasKey( 'Authorization', $unrelated['headers'] );
-			}
-
-			$location = 'https://release-assets.githubusercontent.com/example/plugin.zip';
-			$api->removeAuthHeaderFromRedirects( $location, $args['headers'] );
-			$this->assertArrayNotHasKey( 'Authorization', $args['headers'] );
-		} finally {
+			remove_filter( 'pre_http_request', $intercept, 10 );
 			remove_filter( 'blockstudio/updater/token', $filter );
 		}
 	}
 
-	private function create_updater_api(): GitHubApi {
+	private function create_updater(): UpdateChecker {
 		$registered = $GLOBALS['wp_filter']['plugins_api']->callbacks[20] ?? array();
 		// WordPress already loaded the real updater. Isolate the constructor's
 		// duplicate-slug guard; tearDown restores all original hooks.
@@ -127,42 +170,11 @@ class GithubUpdaterTest extends TestCase {
 		$added = array_diff_key( $GLOBALS['wp_filter']['plugins_api']->callbacks[20] ?? array(), $registered );
 		foreach ( $added as $callback ) {
 			$checker = $callback['function'][0] ?? null;
-			if ( $checker instanceof PluginUpdateChecker ) {
-				return $checker->getVcsApi();
+			if ( $checker instanceof UpdateChecker ) {
+				return $checker;
 			}
 		}
-		$this->fail( 'Blockstudio did not register its GitHub updater.' );
-	}
-
-	private function assert_request_token( GitHubApi $api, ?string $token ): void {
-		$requests = array();
-		$intercept = static function ( $preempt, $args, $url ) use ( &$requests ) {
-			$requests[] = array( 'url' => $url, 'args' => $args );
-			return array(
-				'headers'  => array(),
-				'body'     => '[]',
-				'response' => array( 'code' => 200, 'message' => 'OK' ),
-				'cookies'  => array(),
-			);
-		};
-		add_filter( 'pre_http_request', $intercept, 10, 3 );
-		try {
-			$api->getLatestTag();
-			wp_remote_get( 'https://example.org/unrelated' );
-			$this->assertCount( 2, $requests );
-			$this->assertSame( 'https://api.github.com/repos/inline0/blockstudio/tags', $requests[0]['url'] );
-			$this->assertStringNotContainsString( 'token', $requests[0]['url'] );
-			if ( null === $token ) {
-				$this->assertFalse( $api->isAuthenticationEnabled() );
-				$this->assertArrayNotHasKey( 'Authorization', $requests[0]['args']['headers'] );
-			} else {
-				$this->assertTrue( $api->isAuthenticationEnabled() );
-				$this->assertSame( 'Basic ' . base64_encode( 'inline0:' . $token ), $requests[0]['args']['headers']['Authorization'] );
-			}
-			$this->assertArrayNotHasKey( 'Authorization', $requests[1]['args']['headers'] );
-		} finally {
-			remove_filter( 'pre_http_request', $intercept, 10 );
-		}
+		$this->fail( 'Blockstudio did not register its release feed updater.' );
 	}
 
 	public function test_update_uri_excludes_wordpress_org_without_disabling_the_github_checker(): void {
@@ -171,13 +183,12 @@ class GithubUpdaterTest extends TestCase {
 		$this->assertSame( 'blockstudio.dev', wp_parse_url( $data['UpdateURI'], PHP_URL_HOST ) );
 	}
 
-	public function test_private_factory_builds_github_checker_and_enables_release_assets(): void {
-		$checker = PucFactory::buildUpdateChecker( 'https://github.com/inline0/blockstudio/', BLOCKSTUDIO_FILE, 'blockstudio-isolation-test', 0 );
+	public function test_private_factory_builds_json_feed_checker_for_release_metadata_url(): void {
+		$checker = PucFactory::buildUpdateChecker( Github_Updater::METADATA_URL, BLOCKSTUDIO_FILE, 'blockstudio-isolation-test', 0 );
 		try {
-			$this->assertInstanceOf( \BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Vcs\PluginUpdateChecker::class, $checker );
-			$this->assertInstanceOf( \BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Vcs\GitHubApi::class, $checker->getVcsApi() );
-			$checker->getVcsApi()->enableReleaseAssets();
-			$this->assertStringContainsString( 'inline0/blockstudio', $checker->getVcsApi()->buildArchiveDownloadUrl() );
+			$this->assertInstanceOf( UpdateChecker::class, $checker );
+			$this->assertNotInstanceOf( VcsPluginUpdateChecker::class, $checker );
+			$this->assertSame( Github_Updater::METADATA_URL, $checker->metadataUrl );
 		} finally {
 			$checker->removeHooks();
 		}

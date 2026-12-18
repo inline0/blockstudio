@@ -27,7 +27,7 @@ test.describe('component-useblockprops-innerblocks-default-twig', () => {
   });
 
   test('check wrapper', async () => {
-    await canvas.click('text=Type / to choose a block');
+    await canvas.click('[aria-label="Add default block"]');
     await page.click('.editor-document-tools__document-overview-toggle');
     await page.click('.block-editor-list-view-block__contents-container a');
     await count(canvas, '.is-root-container > [data-is-drop-zone]', 1);

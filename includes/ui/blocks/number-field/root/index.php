@@ -18,7 +18,7 @@ $on_change = ! empty( $a['onChange'] ) ? $a['onChange'] : '';
 		'disabled' => $disabled,
 	) ) ); ?>'
 	role="group"
-	<?php if ( ! empty( $a['value'] ) ) echo 'data-wp-watch--controlled="callbacks.syncValue"'; ?>
+	<?php if ( ! empty( $a['value'] ) ) echo 'data-wp-watch="callbacks.syncValue"'; ?>
 	<?php if ( $on_change ) echo 'data-wp-on--change="' . esc_attr( $on_change ) . '"'; ?>
 >
 	<button data-bsui-focus data-wp-on--click="actions.decrement" aria-label="Decrease" <?php if ( $disabled ) echo 'disabled'; ?>>-</button>

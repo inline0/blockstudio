@@ -111,3 +111,76 @@ for (const [label, fields] of Object.entries(cases)) {
     }
   });
 }
+
+test('imported attributes: flat rich text field survives editor load and save', async ({
+  page,
+  request,
+}) => {
+  const richName = 'blockstudio/issue-214';
+  await login(page);
+  await page.goto('/wp-admin/tools.php?page=blockstudio-admin');
+  await page.waitForFunction(() => (window as any).blockstudioAdminPage?.nonce);
+  const nonce = await page.evaluate(
+    () => (window as any).blockstudioAdminPage.nonce as string,
+  );
+  const headers = { 'X-WP-Nonce': nonce };
+  const content = `<!-- wp:${richName} {"title":"Hello rich text","side":"left"} /-->`;
+  const created = await page.request.post('/wp-json/wp/v2/pages', {
+    headers,
+    data: { title: 'Issue 214 rich text', status: 'publish', content },
+  });
+  expect(created.ok()).toBe(true);
+  const post = await created.json();
+
+  try {
+    const front = await request.get(post.link);
+    expect(front.ok()).toBe(true);
+    expect(await front.text()).toContain('Hello rich text');
+
+    await page.goto(`/wp-admin/post.php?post=${post.id}&action=edit`);
+    const close = page.locator(
+      '.components-modal__header button[aria-label="Close"]',
+    );
+    if (await close.isVisible()) await close.click();
+
+    let canvas = await getEditorCanvas(page);
+    const block = canvas.locator(`[data-type="${richName}"]`);
+    await expect(block.locator('h2')).toHaveText('Hello rich text');
+    await block.click();
+
+    const blockTab = page.getByRole('tab', { name: 'Block', exact: true });
+    if (await blockTab.isVisible()) await blockTab.click();
+    const side = page.locator('[data-id="side"] select');
+    await expect(side).toHaveValue('left');
+    await side.selectOption('right');
+
+    await page.evaluate(() =>
+      (window as any).wp.data.dispatch('core/editor').savePost(),
+    );
+    const saved = await page.request.get(
+      `/wp-json/wp/v2/pages/${post.id}?context=edit`,
+      { headers },
+    );
+    expect(saved.ok()).toBe(true);
+    const raw = (await saved.json()).content.raw;
+    const stored = parse(raw)[0].attrs!;
+    expect(stored.blockstudio.attributes.title).toBe('Hello rich text');
+    expect(stored.blockstudio.attributes.side.value).toBe('right');
+    expect(stored.title).toBeUndefined();
+
+    await page.reload();
+    canvas = await getEditorCanvas(page);
+    await expect(canvas.locator(`[data-type="${richName}"] h2`)).toHaveText(
+      'Hello rich text',
+    );
+    expect(await (await request.get(post.link)).text()).toContain(
+      'Hello rich text',
+    );
+  } finally {
+    const removed = await page.request.delete(
+      `/wp-json/wp/v2/pages/${post.id}?force=true`,
+      { headers },
+    );
+    expect(removed.ok()).toBe(true);
+  }
+});
