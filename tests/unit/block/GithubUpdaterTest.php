@@ -10,6 +10,7 @@ use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5\PucFactory;
 use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Plugin\PluginInfo;
 use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Plugin\UpdateChecker;
 use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Vcs\PluginUpdateChecker as VcsPluginUpdateChecker;
+use BlockstudioVendor\YahnisElsts\PluginUpdateChecker\v5p6\Vcs\Reference;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -232,5 +233,89 @@ class GithubUpdaterTest extends TestCase {
 		$result = $parser->parse_readme_contents( "=== Test Plugin ===\nContributors: author\nStable tag: 1.0\n\n== Description ==\n**Safe** <script>alert(1)</script>\n" );
 		$this->assertStringContainsString( '<strong>Safe</strong>', $result['sections']['description'] );
 		$this->assertStringNotContainsString( '<script>', $result['sections']['description'] );
+	}
+
+	public function test_legacy_vcs_updater_selects_zip_asset_from_release_workflow_assets(): void {
+		$workflow_path = dirname( __DIR__, 3 ) . '/.github/workflows/release.yml';
+		$this->assertFileExists( $workflow_path );
+		$workflow = (string) file_get_contents( $workflow_path );
+
+		$asset_names = array();
+		preg_match_all( '/gh release upload\s+\S+([^\n]+)/', $workflow, $matches );
+		foreach ( $matches[1] as $line ) {
+			foreach ( preg_split( '/\s+/', trim( $line ) ) ?: array() as $token ) {
+				if ( '' === $token || str_starts_with( $token, '-' ) ) {
+					continue;
+				}
+				$name          = trim( $token, "\"'" );
+				$asset_names[] = str_replace( array( '${version}', '$version' ), '7.7.99', $name );
+			}
+		}
+
+		// GitHub REST API lists release assets sorted by filename.
+		usort( $asset_names, 'strcmp' );
+		$this->assertNotEmpty( $asset_names );
+		$this->assertContains( 'blockstudio.zip', $asset_names );
+		$this->assertContains( 'blockstudio.json', $asset_names );
+
+		$assets = array();
+		foreach ( $asset_names as $index => $name ) {
+			$id       = 1000 + $index;
+			$assets[] = array(
+				'id'                   => $id,
+				'name'                 => $name,
+				'url'                  => 'https://api.github.com/repos/inline0/blockstudio/releases/assets/' . $id,
+				'browser_download_url' => 'https://github.com/inline0/blockstudio/releases/download/v7.7.99/' . $name,
+				'download_count'       => 0,
+			);
+		}
+
+		$payload   = wp_json_encode(
+			array(
+				'tag_name'    => 'v7.7.99',
+				'draft'       => false,
+				'prerelease'  => false,
+				'created_at'  => '2026-12-19T00:00:00Z',
+				'zipball_url' => 'https://api.github.com/repos/inline0/blockstudio/zipball/v7.7.99',
+				'assets'      => $assets,
+			)
+		);
+		$intercept = static function () use ( $payload ) {
+			return array(
+				'headers'  => array(),
+				'body'     => $payload,
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+			);
+		};
+
+		// Replicate <= 7.7.15 installs: unfiltered enableReleaseAssets() downloads assets[0].
+		$checker = PucFactory::buildUpdateChecker(
+			'https://github.com/inline0/blockstudio/',
+			BLOCKSTUDIO_FILE,
+			'blockstudio-legacy-upgrade-test',
+			0
+		);
+		$checker->getVcsApi()->enableReleaseAssets();
+
+		add_filter( 'pre_http_request', $intercept, 10 );
+		try {
+			$public_release = $checker->getVcsApi()->getLatestRelease();
+			$this->assertInstanceOf( Reference::class, $public_release );
+			$this->assertStringEndsWith( '.zip', (string) $public_release->downloadUrl );
+			$this->assertStringNotContainsString( 'blockstudio.json', (string) $public_release->downloadUrl );
+
+			$checker->setAuthentication( 'legacy-token' );
+			$authed_release = $checker->getVcsApi()->getLatestRelease();
+			$this->assertInstanceOf( Reference::class, $authed_release );
+			$this->assertSame( $assets[0]['url'], $authed_release->downloadUrl );
+			$this->assertStringEndsWith( '.zip', $assets[0]['name'] );
+		} finally {
+			remove_filter( 'pre_http_request', $intercept, 10 );
+			$checker->removeHooks();
+		}
 	}
 }

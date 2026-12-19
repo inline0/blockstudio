@@ -115,3 +115,59 @@ test('release packaging excludes tooling and fixtures but includes runtime asset
   ])
     assert.equal(ships(file), true, file);
 });
+
+test('release workflow keeps a zip first for legacy updaters and verifies the update feed', () => {
+  const root = resolve(import.meta.dirname, '../..');
+  const workflow = readFileSync(
+    resolve(root, '.github/workflows/release.yml'),
+    'utf8',
+  );
+  const updater = readFileSync(
+    resolve(root, 'includes/classes/github-updater.php'),
+    'utf8',
+  );
+  const pluginHeader = readFileSync(resolve(root, 'blockstudio.php'), 'utf8');
+  const readme = readFileSync(resolve(root, 'readme.txt'), 'utf8');
+
+  const feedMatch = updater.match(
+    /METADATA_URL\s*=\s*'https:\/\/github\.com\/inline0\/blockstudio\/releases\/latest\/download\/([^']+)'/,
+  );
+  assert.ok(feedMatch?.[1], 'Github_Updater::METADATA_URL must target a feed');
+  const feedAsset = feedMatch[1];
+
+  const uploadedTemplates: string[] = [];
+  for (const match of workflow.matchAll(/gh release upload\s+\S+([^\n]+)/g)) {
+    const tokens = (match[1] ?? '').trim().split(/\s+/);
+    for (const token of tokens) {
+      if (!token || token.startsWith('-')) continue;
+      uploadedTemplates.push(token.replace(/^["']|["']$/g, ''));
+    }
+  }
+
+  assert.ok(
+    uploadedTemplates.includes('blockstudio.zip'),
+    'release.yml must upload blockstudio.zip',
+  );
+  assert.ok(
+    uploadedTemplates.includes(feedAsset),
+    `release.yml must upload ${feedAsset}`,
+  );
+
+  // GitHub REST API lists release assets in ascending name order; <= 7.7.15
+  // installs use unfiltered enableReleaseAssets() and download assets[0].
+  for (const version of ['7.7.17', '7.10.0', '8.0.0', '10.0.0']) {
+    const assets = uploadedTemplates
+      .map((name) => name.replace(/\$\{?version\}?/g, version))
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    assert.ok(
+      assets[0]?.endsWith('.zip'),
+      `First release asset for ${version} must be a .zip, got ${assets[0]} (${assets.join(', ')})`,
+    );
+  }
+
+  assert.match(pluginHeader, /^ \* Requires at least: +\S+/m);
+  assert.match(pluginHeader, /^ \* Requires PHP: +\S+/m);
+  assert.match(readme, /^Tested up to: +\S+/m);
+  assert.match(workflow, /Verify release assets and update feed/);
+  assert.match(workflow, /\.\[0\]\.name/);
+});

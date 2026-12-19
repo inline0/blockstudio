@@ -80,3 +80,33 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
           PUBLISHED: ${{ github.event.release.published_at }}
           GH_TOKEN: ${{ github.token }}
+
+      - name: Verify release assets and update feed
+        run: |
+          version="${TAG#v}"
+          assets_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.assets')"
+          first_asset="$(printf '%s' "$assets_json" | jq -r '.[0].name // empty')"
+          echo "First release asset in GitHub API: ${first_asset}"
+          case "$first_asset" in
+            *.zip) ;;
+            *)
+              echo "::error::First release asset (${first_asset}) is not a .zip; installs on <= 7.7.15 download assets[0]."
+              exit 1
+              ;;
+          esac
+          printf '%s' "$assets_json" | jq -e 'any(.[]; .name == "blockstudio.zip")' > /dev/null
+          printf '%s' "$assets_json" | jq -e 'any(.[]; .name == "blockstudio.json")' > /dev/null
+          jq -e \
+            --arg version "$version" \
+            --arg download_url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/blockstudio.zip" \
+            '
+              .slug == "blockstudio" and
+              .version == $version and
+              .download_url == $download_url and
+              (.requires | length > 0) and
+              (.requires_php | length > 0) and
+              (.tested | length > 0)
+            ' blockstudio.json > /dev/null
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}

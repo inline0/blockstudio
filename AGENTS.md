@@ -143,6 +143,7 @@ section markers in Markdown files.
 - The complete CI suite runs on every push to `main`, `7.*`, and `tooling-upgrade`.
 - All CI, distribution, package-split, and release jobs use standard GitHub-hosted Ubuntu runners. Browser jobs pin `ubuntu-24.04` for Playwright compatibility; other jobs use `ubuntu-latest`. Main CI retains four main-suite shards, empty-theme coverage, and UI regressions.
 - Commit-message tags such as `[all]`, `[e2e]`, and `[unit]` do not gate jobs. `[all]` remains a release-validation convention only.
+- GitHub releases must always keep a `.zip` asset sorting first alphabetically (ahead of `blockstudio.json`) alongside `blockstudio.zip` and `blockstudio.json`, because `<= 7.7.15` installs use unfiltered `enableReleaseAssets()` and download `assets[0]`.
 
 ## Key Rules for Agents
 
