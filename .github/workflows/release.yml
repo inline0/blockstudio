@@ -33,9 +33,15 @@ jobs:
       - name: Create release zip
         run: npm run build:release
 
-      - name: Upload release asset
-        run: gh release upload "${{ github.event.release.tag_name }}" blockstudio.zip --clobber
+      - name: Upload release assets
+        run: |
+          version="${TAG#v}"
+          test -n "$version"
+          # Installs on <= 7.7.15 use unfiltered enableReleaseAssets() and download assets[0]; blockstudio-<version>.zip sorts before blockstudio.json.
+          cp blockstudio.zip "blockstudio-${version}.zip"
+          gh release upload "$TAG" "blockstudio-${version}.zip" blockstudio.zip --clobber
         env:
+          TAG: ${{ github.event.release.tag_name }}
           GH_TOKEN: ${{ github.token }}
 
       - name: Upload update feed
