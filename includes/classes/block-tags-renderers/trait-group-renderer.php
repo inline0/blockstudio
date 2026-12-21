@@ -49,7 +49,20 @@ trait Group_Renderer {
 			}
 		}
 
-		$content = array( '<' . $tag . ' class="' . $class . '">' );
+		// A group prints its saved markup, so an anchor has to be the `id` of the
+		// root element to reach the page. Before WordPress 7.0 the editor read
+		// the anchor from that `id` alone.
+		$anchor = $attrs['anchor'] ?? $attrs['id'] ?? '';
+		$anchor = is_string( $anchor ) || is_int( $anchor ) || is_float( $anchor ) ? (string) $anchor : '';
+		$open   = '<' . $tag . ' class="' . $class . '">';
+
+		if ( '' !== $anchor ) {
+			$attrs['anchor'] = $anchor;
+			unset( $attrs['id'] );
+			$open = '<' . $tag . ' id="' . esc_attr( $anchor ) . '" class="' . $class . '">';
+		}
+
+		$content = array( $open );
 		foreach ( $inner_blocks as $block ) {
 			$content[] = null;
 		}
@@ -59,7 +72,7 @@ trait Group_Renderer {
 			'blockName'    => 'core/group',
 			'attrs'        => $attrs,
 			'innerBlocks'  => $inner_blocks,
-			'innerHTML'    => '<' . $tag . ' class="' . $class . '"></' . $tag . '>',
+			'innerHTML'    => $open . '</' . $tag . '>',
 			'innerContent' => $content,
 		);
 	}

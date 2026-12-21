@@ -2018,14 +2018,24 @@ class Block_Tags {
 		unset( $attrs['__BLOCKSTUDIO_KEY'] );
 
 		$block_attrs = $attrs;
-		if ( ! empty( $attrs ) && ! isset( $attrs['blockstudio'] ) ) {
+		if ( ! empty( $attrs ) ) {
 			$bs_blocks = Build::blocks();
 			if ( isset( $bs_blocks[ $block_name ] ) ) {
-				$block_attrs = array(
-					'blockstudio' => array(
-						'attributes' => $attrs,
-					),
-				);
+				if ( ! isset( $attrs['blockstudio'] ) ) {
+					$block_attrs = array(
+						'blockstudio' => array(
+							'attributes' => $attrs,
+						),
+					);
+				}
+			} else {
+				// A tag attribute that looks numeric is parsed as a number. WordPress
+				// drops a number on render when the block registers a string.
+				foreach ( self::string_attribute_names( $block_name ) as $name ) {
+					if ( is_int( $block_attrs[ $name ] ?? null ) || is_float( $block_attrs[ $name ] ?? null ) ) {
+						$block_attrs[ $name ] = (string) $block_attrs[ $name ];
+					}
+				}
 			}
 		}
 
@@ -2043,6 +2053,32 @@ class Block_Tags {
 			'innerHTML'    => '',
 			'innerContent' => $inner_content_arr,
 		);
+	}
+
+	/**
+	 * List the attributes a registered block type declares as plain strings.
+	 *
+	 * @since 7.7.17
+	 *
+	 * @param string $block_name Full block name.
+	 *
+	 * @return string[] Attribute names, empty for an unregistered block.
+	 * @internal
+	 */
+	public static function string_attribute_names( string $block_name ): array {
+		$block_type = \WP_Block_Type_Registry::get_instance()->get_registered( $block_name );
+		if ( ! $block_type || ! is_array( $block_type->attributes ) ) {
+			return array();
+		}
+
+		$names = array();
+		foreach ( $block_type->attributes as $name => $schema ) {
+			if ( is_array( $schema ) && 'string' === ( $schema['type'] ?? null ) ) {
+				$names[] = (string) $name;
+			}
+		}
+
+		return $names;
 	}
 
 	/**

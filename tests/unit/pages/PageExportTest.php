@@ -228,6 +228,143 @@ class PageExportTest extends TestCase {
 		$this->assertSame( array(), $explicit['fallbackBlocks'] );
 	}
 
+	public function test_export_reads_a_group_anchor_stored_only_in_markup(): void {
+		// Before WordPress 7.0 the editor saved the anchor of a static block only as the root `id`.
+		$content = implode(
+			"\n\n",
+			array(
+				"<!-- wp:group {\"tagName\":\"section\",\"className\":\"wu-section\",\"layout\":{\"type\":\"default\"}} -->\n<section id=\"faq\" class=\"wp-block-group wu-section\"><!-- wp:paragraph -->\n<p>Hello</p>\n<!-- /wp:paragraph --></section>\n<!-- /wp:group -->",
+				"<!-- wp:group {\"layout\":{\"type\":\"constrained\"}} -->\n<div id=\"contact\" class=\"wp-block-group\"><!-- wp:paragraph -->\n<p>World</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->",
+			)
+		);
+
+		$post_id = wp_insert_post(
+			wp_slash(
+				array(
+					'post_type'    => 'page',
+					'post_status'  => 'publish',
+					'post_title'   => 'Anchors Page',
+					'post_name'    => 'export-anchors',
+					'post_content' => $content,
+				)
+			)
+		);
+		$this->created_posts[] = $post_id;
+
+		$export_dir = $this->temp_root . '/exported/anchors';
+		$exported   = Pages::export( $post_id, $export_dir, array( 'format' => 'tags' ) );
+
+		$this->assertIsArray( $exported );
+		$this->assertSame( 'tags', $exported['format'] );
+		$this->assertSame( array(), $exported['fallbackBlocks'] );
+
+		$source = (string) file_get_contents( $export_dir . '/index.php' );
+		$this->assertStringContainsString( '<block name="core/group" tagName="section" className="wu-section" layout=\'{"type":"default"}\' anchor="faq">', $source );
+		$this->assertStringContainsString( '<div layout=\'{"type":"constrained"}\' id="contact">', $source );
+
+		$preview = Pages::preview( $export_dir );
+		$this->assertIsArray( $preview );
+		$this->assertSame( 'faq', $preview['blocks'][0]['attrs']['anchor'] );
+		$this->assertStringContainsString( '<section id="faq" class="wp-block-group wu-section">', $preview['content'] );
+		$this->assertStringContainsString( '<div id="contact" class="wp-block-group">', $preview['content'] );
+		$this->assertTrue( Page_Exporter::blocks_equivalent( parse_blocks( $content ), $preview['blocks'] ) );
+	}
+
+	public function test_sync_writes_a_group_anchor_to_the_root_id(): void {
+		$preview = ( new Page_Sync() )->preview(
+			array(
+				'name'           => 'group-anchors',
+				'contentType'    => 'php',
+				'inline_content' => '<div id="hero" class="wide"><p>One</p></div><block name="core/group" tagName="section" anchor="faq"><p>Two</p></block><div><p>Three</p></div>',
+			)
+		);
+
+		$this->assertSame( 'hero', $preview['blocks'][0]['attrs']['anchor'] );
+		$this->assertArrayNotHasKey( 'id', $preview['blocks'][0]['attrs'] );
+		$this->assertStringContainsString( '<div id="hero" class="wp-block-group wide">', $preview['content'] );
+		$this->assertStringContainsString( '<section id="faq" class="wp-block-group">', $preview['content'] );
+		$this->assertStringContainsString( '<div class="wp-block-group">', $preview['content'] );
+	}
+
+	public function test_export_keeps_a_numeric_value_of_a_registered_string_attribute(): void {
+		register_block_type(
+			'export-test/form',
+			array(
+				'attributes'      => array(
+					'formId' => array( 'type' => 'string' ),
+					'count'  => array( 'type' => 'number' ),
+					'title'  => array(
+						'type'    => 'boolean',
+						'default' => true,
+					),
+					'ajax'   => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+				),
+				'render_callback' => '__return_empty_string',
+			)
+		);
+
+		try {
+			$content = '<!-- wp:export-test/form {"formId":"3","count":2,"title":false,"ajax":true} /-->';
+			$post_id = wp_insert_post(
+				wp_slash(
+					array(
+						'post_type'    => 'page',
+						'post_status'  => 'publish',
+						'post_title'   => 'Form Page',
+						'post_name'    => 'export-form',
+						'post_content' => $content,
+					)
+				)
+			);
+			$this->created_posts[] = $post_id;
+
+			$export_dir = $this->temp_root . '/exported/form';
+			$exported   = Pages::export( $post_id, $export_dir, array( 'format' => 'tags' ) );
+
+			$this->assertIsArray( $exported );
+			$this->assertSame( 'tags', $exported['format'] );
+
+			$source = (string) file_get_contents( $export_dir . '/index.php' );
+			$this->assertStringContainsString( '<block name="export-test/form" formId="3" count="2" title="false" ajax="true" />', $source );
+
+			$preview = Pages::preview( $export_dir );
+			$this->assertIsArray( $preview );
+			$this->assertSame( '3', $preview['blocks'][0]['attrs']['formId'] );
+			$this->assertSame( 2, $preview['blocks'][0]['attrs']['count'] );
+
+			// WordPress removes an attribute whose value does not match its registered type.
+			$rendered = WP_Block_Type_Registry::get_instance()->get_registered( 'export-test/form' )->prepare_attributes_for_render( $preview['blocks'][0]['attrs'] );
+			$this->assertSame( '3', $rendered['formId'] ?? null );
+			$this->assertTrue( Page_Exporter::blocks_equivalent( parse_blocks( $content ), $preview['blocks'] ) );
+
+			// A number written in a form the tag cannot give back stays block markup.
+			foreach ( array( '007', '1.0', '1e3', ' 3' ) as $index => $value ) {
+				$padded = wp_insert_post(
+					wp_slash(
+						array(
+							'post_type'    => 'page',
+							'post_status'  => 'publish',
+							'post_title'   => 'Form Page ' . $index,
+							'post_name'    => 'export-form-' . $index,
+							'post_content' => '<!-- wp:export-test/form ' . wp_json_encode( array( 'formId' => $value ) ) . ' /-->',
+						)
+					)
+				);
+				$this->created_posts[] = $padded;
+
+				$auto = Pages::export( $padded, $this->temp_root . '/exported/form-' . $index );
+				$this->assertIsArray( $auto );
+				$this->assertSame( 'blocks', $auto['format'], $value );
+				$this->assertContains( 'export-test/form', $auto['fallbackBlocks'], $value );
+			}
+		} finally {
+			unregister_block_type( 'export-test/form' );
+		}
+	}
+
 	public function test_preview_does_not_mutate_wordpress_and_sync_folder_never_prunes_other_pages(): void {
 		$this->write_page( 'keep-me', '<p>Stay intact</p>', array( 'slug' => 'export-keep-me' ) );
 		$this->write_page( 'target', '<h1 key="title">Original</h1><p>Before edit</p>', array( 'slug' => 'export-target', 'templateLock' => false ) );
