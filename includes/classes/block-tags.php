@@ -1779,12 +1779,20 @@ class Block_Tags {
 						}
 					}
 
-					$container_blocks = array( 'core/group', 'core/quote' );
+					$container_blocks = array( 'core/group', 'core/quote', 'core/details' );
 					$is_container     = in_array( $block_name, $container_blocks, true )
 						|| ( isset( self::$html_container_tags[ $html_tag ] ) && ! str_starts_with( $block_name, 'core/' ) );
 					if ( $is_container && '' !== $inner ) {
+						$wrapper_inner = '';
+
+						// The summary belongs to the details wrapper, the rest are its child blocks.
+						if ( 'core/details' === $block_name && preg_match( '/<summary\b[^>]*>(.*?)<\/summary>/si', $inner, $summary, PREG_OFFSET_CAPTURE ) ) {
+							$wrapper_inner = '<summary>' . $summary[1][0] . '</summary>';
+							$inner         = substr_replace( $inner, '', $summary[0][1], strlen( $summary[0][0] ) );
+						}
+
 						$inner_blocks = self::parse_all_elements( $inner );
-						$block_array  = self::build_block_array( $block_name, $attrs, '' );
+						$block_array  = self::build_block_array( $block_name, $attrs, $wrapper_inner );
 
 						// Rebuild innerContent using wrapper fragments when the renderer provides them.
 						$original_ic = $block_array['innerContent'];
