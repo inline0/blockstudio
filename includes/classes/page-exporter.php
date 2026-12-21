@@ -575,7 +575,8 @@ class Page_Exporter {
 				);
 			}
 
-			// The editor keeps a group's anchor only as the `id` of its root element.
+			// Before WordPress 7.0 the editor kept a group's anchor only as the `id`
+			// of its root element, so content saved back then has no `anchor`.
 			$anchor = $attrs['anchor'] ?? self::extract_root_html_attribute( $inner_html, 'id' );
 			$export = $attrs;
 			unset( $export['anchor'], $export['id'] );

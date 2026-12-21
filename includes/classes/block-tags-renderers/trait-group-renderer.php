@@ -49,8 +49,9 @@ trait Group_Renderer {
 			}
 		}
 
-		// The editor reads the anchor of a static block from the root `id` and
-		// ignores the comment, so an anchor without that `id` is lost on save.
+		// A group prints its saved markup, so an anchor has to be the `id` of the
+		// root element to reach the page. Before WordPress 7.0 the editor read
+		// the anchor from that `id` alone.
 		$anchor = $attrs['anchor'] ?? $attrs['id'] ?? '';
 		$anchor = is_string( $anchor ) || is_int( $anchor ) || is_float( $anchor ) ? (string) $anchor : '';
 		$open   = '<' . $tag . ' class="' . $class . '">';

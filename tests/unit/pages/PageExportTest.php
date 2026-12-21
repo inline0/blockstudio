@@ -228,8 +228,8 @@ class PageExportTest extends TestCase {
 		$this->assertSame( array(), $explicit['fallbackBlocks'] );
 	}
 
-	public function test_export_reads_a_group_anchor_that_the_editor_keeps_only_in_markup(): void {
-		// The editor drops `anchor` from the comment of a static block on save and keeps the root `id`.
+	public function test_export_reads_a_group_anchor_stored_only_in_markup(): void {
+		// Before WordPress 7.0 the editor saved the anchor of a static block only as the root `id`.
 		$content = implode(
 			"\n\n",
 			array(
