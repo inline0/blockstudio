@@ -1786,7 +1786,12 @@ class Block_Tags {
 						$wrapper_inner = '';
 
 						// The summary belongs to the details wrapper, the rest are its child blocks.
-						if ( 'core/details' === $block_name && preg_match( '/<summary\b[^>]*>(.*?)<\/summary>/si', $inner, $summary, PREG_OFFSET_CAPTURE ) ) {
+						// One that follows a nested details element belongs to that element.
+						if (
+							'core/details' === $block_name &&
+							preg_match( '/<summary\b[^>]*>(.*?)<\/summary>/si', $inner, $summary, PREG_OFFSET_CAPTURE ) &&
+							false === stripos( substr( $inner, 0, $summary[0][1] ), '<details' )
+						) {
 							$wrapper_inner = '<summary>' . $summary[1][0] . '</summary>';
 							$inner         = substr_replace( $inner, '', $summary[0][1], strlen( $summary[0][0] ) );
 						}

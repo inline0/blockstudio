@@ -267,6 +267,13 @@ class BlockTagsHtmlParsingTest extends TestCase {
 		);
 	}
 
+	public function test_details_does_not_take_the_summary_of_a_nested_details(): void {
+		$blocks = Block_Tags::parse_all_elements( '<details><details><summary>Inner</summary><p>Content</p></details></details>' );
+
+		$this->assertArrayNotHasKey( 'summary', $blocks[0]['attrs'] );
+		$this->assertSame( 'Inner', $blocks[0]['innerBlocks'][0]['attrs']['summary'] );
+	}
+
 	public function test_details_inside_a_group_keeps_its_content(): void {
 		$blocks = Block_Tags::parse_all_elements( '<div><details><summary>Title</summary><p>Content</p></details></div>' );
 
