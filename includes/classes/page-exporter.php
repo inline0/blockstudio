@@ -575,15 +575,25 @@ class Page_Exporter {
 				);
 			}
 
+			// The editor keeps a group's anchor only as the `id` of its root element.
+			$anchor = $attrs['anchor'] ?? self::extract_root_html_attribute( $inner_html, 'id' );
+			$export = $attrs;
+			unset( $export['anchor'], $export['id'] );
+
 			$shorthand_tags = array( 'div', 'header', 'main', 'article', 'aside', 'footer' );
-			$export         = $attrs;
 			if ( in_array( $tag_name, $shorthand_tags, true ) && self::tag_maps_to( $tag_map, $tag_name, 'core/group' ) ) {
 				unset( $export['tagName'] );
+				if ( is_string( $anchor ) && '' !== $anchor ) {
+					$export['id'] = $anchor;
+				}
 				return self::format_container_tag_result( $tag_name, self::prepare_core_tag_attrs( $export, true ), $children['content'], $indent, $path, $block_name );
 			}
 
 			if ( 'div' !== $tag_name ) {
 				$export['tagName'] = $tag_name;
+			}
+			if ( is_string( $anchor ) && '' !== $anchor ) {
+				$export['anchor'] = $anchor;
 			}
 
 			return self::format_container_block_result( $block_name, self::prepare_core_tag_attrs( $export, false ), $children['content'], $indent, $path );
@@ -948,7 +958,9 @@ class Page_Exporter {
 			}
 		}
 
-		$tag_attrs = array();
+		// Blockstudio fields keep their own types inside the `blockstudio` wrapper.
+		$string_keys = $is_blockstudio ? array() : Block_Tags::string_attribute_names( $block_name );
+		$tag_attrs   = array();
 		if ( isset( $attrs['__BLOCKSTUDIO_KEY'] ) && is_scalar( $attrs['__BLOCKSTUDIO_KEY'] ) && '' !== (string) $attrs['__BLOCKSTUDIO_KEY'] ) {
 			$tag_attrs['key'] = (string) $attrs['__BLOCKSTUDIO_KEY'];
 			unset( $attrs['__BLOCKSTUDIO_KEY'] );
@@ -982,7 +994,7 @@ class Page_Exporter {
 				$tag_attrs['blockstudio'] = $bs_wrapper;
 			}
 		} else {
-			if ( ! self::all_attrs_flat_serializable( $attrs, true ) ) {
+			if ( ! self::all_attrs_flat_serializable( $attrs, true, $string_keys ) ) {
 				return self::unsupported_result( $path, $block_name, 'unserializable_attribute' );
 			}
 			foreach ( $attrs as $k => $v ) {
@@ -991,10 +1003,10 @@ class Page_Exporter {
 		}
 
 		if ( '' === $children['content'] ) {
-			return self::format_void_block_result( $block_name, $tag_attrs, $indent, $path );
+			return self::format_void_block_result( $block_name, $tag_attrs, $indent, $path, $string_keys );
 		}
 
-		return self::format_container_block_result( $block_name, $tag_attrs, $children['content'], $indent, $path );
+		return self::format_container_block_result( $block_name, $tag_attrs, $children['content'], $indent, $path, $string_keys );
 	}
 
 	/**
@@ -1160,15 +1172,16 @@ class Page_Exporter {
 	/**
 	 * Format a self-closing `<block name="..." ... />` element.
 	 *
-	 * @param string $block_name Block name.
-	 * @param array  $attrs      Attributes.
-	 * @param string $indent     Indentation.
-	 * @param string $path       Block path.
+	 * @param string   $block_name  Block name.
+	 * @param array    $attrs       Attributes.
+	 * @param string   $indent      Indentation.
+	 * @param string   $path        Block path.
+	 * @param string[] $string_keys Attributes the block registers as strings.
 	 *
 	 * @return array{content:string,unsupported:array} Result.
 	 */
-	private static function format_void_block_result( string $block_name, array $attrs, string $indent, string $path ): array {
-		$attr_str = self::serialize_tag_attributes( $attrs, true );
+	private static function format_void_block_result( string $block_name, array $attrs, string $indent, string $path, array $string_keys = array() ): array {
+		$attr_str = self::serialize_tag_attributes( $attrs, true, $string_keys );
 		if ( null === $attr_str ) {
 			return self::unsupported_result( $path, $block_name, 'unserializable_attribute' );
 		}
@@ -1182,16 +1195,17 @@ class Page_Exporter {
 	/**
 	 * Format a container `<block name="...">\n  ...\n</block>` element.
 	 *
-	 * @param string $block_name    Block name.
-	 * @param array  $attrs         Attributes.
-	 * @param string $children_html Rendered child tags.
-	 * @param string $indent        Indentation.
-	 * @param string $path          Block path.
+	 * @param string   $block_name    Block name.
+	 * @param array    $attrs         Attributes.
+	 * @param string   $children_html Rendered child tags.
+	 * @param string   $indent        Indentation.
+	 * @param string   $path          Block path.
+	 * @param string[] $string_keys   Attributes the block registers as strings.
 	 *
 	 * @return array{content:string,unsupported:array} Result.
 	 */
-	private static function format_container_block_result( string $block_name, array $attrs, string $children_html, string $indent, string $path ): array {
-		$attr_str = self::serialize_tag_attributes( $attrs, true );
+	private static function format_container_block_result( string $block_name, array $attrs, string $children_html, string $indent, string $path, array $string_keys = array() ): array {
+		$attr_str = self::serialize_tag_attributes( $attrs, true, $string_keys );
 		if ( null === $attr_str ) {
 			return self::unsupported_result( $path, $block_name, 'unserializable_attribute' );
 		}
@@ -1234,14 +1248,15 @@ class Page_Exporter {
 	/**
 	 * Check whether every key/value in an attribute map can survive `Block_Tags::parse_attributes()`.
 	 *
-	 * @param array $attrs        Attributes to inspect.
-	 * @param bool  $is_block_tag Whether this is a `<block>` tag (reserves `name`).
+	 * @param array    $attrs        Attributes to inspect.
+	 * @param bool     $is_block_tag Whether this is a `<block>` tag (reserves `name`).
+	 * @param string[] $string_keys  Attributes the block registers as strings.
 	 *
 	 * @return bool True when every entry is flat-serializable.
 	 */
-	private static function all_attrs_flat_serializable( array $attrs, bool $is_block_tag ): bool {
+	private static function all_attrs_flat_serializable( array $attrs, bool $is_block_tag, array $string_keys = array() ): bool {
 		foreach ( $attrs as $key => $value ) {
-			if ( ! self::can_serialize_flat_attribute( (string) $key, $value, $is_block_tag ) ) {
+			if ( ! self::can_serialize_flat_attribute( (string) $key, $value, $is_block_tag, in_array( (string) $key, $string_keys, true ) ) ) {
 				return false;
 			}
 		}
@@ -1255,10 +1270,11 @@ class Page_Exporter {
 	 * @param string $key          Attribute key.
 	 * @param mixed  $value        Attribute value.
 	 * @param bool   $is_block_tag Whether this is a `<block>` tag.
+	 * @param bool   $is_string    Whether the block registers the attribute as a string.
 	 *
 	 * @return bool True when serializable without type coercion loss.
 	 */
-	private static function can_serialize_flat_attribute( string $key, mixed $value, bool $is_block_tag ): bool {
+	private static function can_serialize_flat_attribute( string $key, mixed $value, bool $is_block_tag, bool $is_string = false ): bool {
 		if ( 1 !== preg_match( '/^[a-zA-Z_][\w-]*$/', $key ) ) {
 			return false;
 		}
@@ -1272,8 +1288,16 @@ class Page_Exporter {
 		}
 
 		if ( is_string( $value ) ) {
-			if ( 'true' === $value || 'false' === $value || is_numeric( $value ) ) {
+			if ( 'true' === $value || 'false' === $value ) {
 				return false;
+			}
+			if ( is_numeric( $value ) ) {
+				// The tag parser reads a number, and Block_Tags::build_block_array() turns
+				// it back into a string for an attribute its block registers as one. That
+				// gives the stored value only when the number is written the way PHP prints it.
+				$number = str_contains( $value, '.' ) ? (float) $value : (int) $value;
+
+				return $is_string && (string) $number === $value;
 			}
 			$decoded = json_decode( $value, true );
 			if ( is_array( $decoded ) ) {
@@ -1296,12 +1320,13 @@ class Page_Exporter {
 	/**
 	 * Serialize tag attributes to a leading-space HTML attribute string.
 	 *
-	 * @param array $attrs        Attributes.
-	 * @param bool  $is_block_tag Whether this is a `<block>` tag.
+	 * @param array    $attrs        Attributes.
+	 * @param bool     $is_block_tag Whether this is a `<block>` tag.
+	 * @param string[] $string_keys  Attributes the block registers as strings.
 	 *
 	 * @return string|null Serialized attributes or null if any entry is unserializable.
 	 */
-	private static function serialize_tag_attributes( array $attrs, bool $is_block_tag ): ?string {
+	private static function serialize_tag_attributes( array $attrs, bool $is_block_tag, array $string_keys = array() ): ?string {
 		if ( array() === $attrs ) {
 			return '';
 		}
@@ -1309,7 +1334,7 @@ class Page_Exporter {
 		$parts = array();
 		foreach ( $attrs as $key => $value ) {
 			$attr_key = (string) $key;
-			if ( ! self::can_serialize_flat_attribute( $attr_key, $value, $is_block_tag ) ) {
+			if ( ! self::can_serialize_flat_attribute( $attr_key, $value, $is_block_tag, in_array( $attr_key, $string_keys, true ) ) ) {
 				return null;
 			}
 

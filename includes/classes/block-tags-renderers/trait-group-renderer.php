@@ -49,7 +49,19 @@ trait Group_Renderer {
 			}
 		}
 
-		$content = array( '<' . $tag . ' class="' . $class . '">' );
+		// The editor reads the anchor of a static block from the root `id` and
+		// ignores the comment, so an anchor without that `id` is lost on save.
+		$anchor = $attrs['anchor'] ?? $attrs['id'] ?? '';
+		$anchor = is_string( $anchor ) || is_int( $anchor ) || is_float( $anchor ) ? (string) $anchor : '';
+		$open   = '<' . $tag . ' class="' . $class . '">';
+
+		if ( '' !== $anchor ) {
+			$attrs['anchor'] = $anchor;
+			unset( $attrs['id'] );
+			$open = '<' . $tag . ' id="' . esc_attr( $anchor ) . '" class="' . $class . '">';
+		}
+
+		$content = array( $open );
 		foreach ( $inner_blocks as $block ) {
 			$content[] = null;
 		}
@@ -59,7 +71,7 @@ trait Group_Renderer {
 			'blockName'    => 'core/group',
 			'attrs'        => $attrs,
 			'innerBlocks'  => $inner_blocks,
-			'innerHTML'    => '<' . $tag . ' class="' . $class . '"></' . $tag . '>',
+			'innerHTML'    => $open . '</' . $tag . '>',
 			'innerContent' => $content,
 		);
 	}
