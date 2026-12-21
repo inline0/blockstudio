@@ -220,6 +220,61 @@ class BlockTagsHtmlParsingTest extends TestCase {
 		$this->assertSame( 'core/details', $blocks[0]['blockName'] );
 	}
 
+	public function test_details_keeps_its_content_as_child_blocks(): void {
+		$blocks = Block_Tags::parse_all_elements( "<details>\n  <summary>FAQ</summary>\n  <p>Answer</p>\n  <ul><li>One</li></ul>\n  <block name=\"core/paragraph\">Tagged</block>\n</details>" );
+
+		$this->assertCount( 1, $blocks );
+		$this->assertSame( array( 'summary' => 'FAQ' ), $blocks[0]['attrs'] );
+		$this->assertSame(
+			array( 'core/paragraph', 'core/list', 'core/paragraph' ),
+			array_column( $blocks[0]['innerBlocks'], 'blockName' )
+		);
+		$this->assertSame(
+			array( '<details class="wp-block-details"><summary>FAQ</summary>', null, null, null, '</details>' ),
+			$blocks[0]['innerContent']
+		);
+
+		$content = serialize_blocks( $blocks );
+		$this->assertStringContainsString( '<p>Answer</p>', $content );
+		$this->assertStringContainsString( '<li>One</li>', $content );
+		$this->assertStringContainsString( '<p>Tagged</p>', $content );
+		$this->assertSame( 1, substr_count( $content, '<summary>' ) );
+	}
+
+	public function test_details_turns_loose_text_into_a_paragraph(): void {
+		$blocks = Block_Tags::parse_all_elements( '<details><summary>Title</summary>Content</details>' );
+
+		$this->assertCount( 1, $blocks[0]['innerBlocks'] );
+		$this->assertSame( 'core/paragraph', $blocks[0]['innerBlocks'][0]['blockName'] );
+		$this->assertSame( '<p>Content</p>', $blocks[0]['innerBlocks'][0]['innerHTML'] );
+	}
+
+	public function test_details_reads_a_summary_that_has_attributes(): void {
+		$blocks = Block_Tags::parse_all_elements( '<details><summary class="lead">Title</summary><p>Content</p></details>' );
+
+		$this->assertSame( 'Title', $blocks[0]['attrs']['summary'] );
+		$this->assertSame( array( 'core/paragraph' ), array_column( $blocks[0]['innerBlocks'], 'blockName' ) );
+	}
+
+	public function test_details_without_content_has_no_child_blocks(): void {
+		$blocks = Block_Tags::parse_all_elements( '<details><summary>Title</summary></details>' );
+
+		$this->assertSame( array( 'summary' => 'Title' ), $blocks[0]['attrs'] );
+		$this->assertSame( array(), $blocks[0]['innerBlocks'] );
+		$this->assertSame(
+			array( '<details class="wp-block-details"><summary>Title</summary>', '</details>' ),
+			$blocks[0]['innerContent']
+		);
+	}
+
+	public function test_details_inside_a_group_keeps_its_content(): void {
+		$blocks = Block_Tags::parse_all_elements( '<div><details><summary>Title</summary><p>Content</p></details></div>' );
+
+		$details = $blocks[0]['innerBlocks'][0];
+		$this->assertSame( 'core/details', $details['blockName'] );
+		$this->assertSame( array( 'core/paragraph' ), array_column( $details['innerBlocks'], 'blockName' ) );
+	}
+
 	// Plain text between tags.
 
 	public function test_plain_text_becomes_paragraph(): void {
