@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { login, getEditorCanvas } from '../utils/playwright-utils';
+import { login, getEditorCanvas, openSidebar } from '../utils/playwright-utils';
 
 const name = 'blockstudio/issue-223';
 
@@ -40,6 +40,7 @@ test('row defaults: conditional selects and partly stored rows show the values t
 
     const canvas = await getEditorCanvas(page);
     await canvas.locator(`[data-type="${name}"]`).click();
+    await openSidebar(page);
     const blockTab = page.getByRole('tab', { name: 'Block', exact: true });
     if (await blockTab.isVisible()) await blockTab.click();
 
