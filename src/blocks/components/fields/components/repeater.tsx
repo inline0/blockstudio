@@ -16,6 +16,7 @@ import { result } from 'lodash-es';
 import type { MouseEvent } from 'react';
 import { Base } from '@/blocks/components/base';
 import { List } from '@/blocks/components/list';
+import { getRowFields, getRowValues } from '@/blocks/utils/get-row-values';
 import { isAllowedToRender } from '@/blocks/utils/is-allowed-to-render';
 import {
   readRepeaterState,
@@ -93,6 +94,10 @@ const DragElement = ({
   startMinimized: boolean;
   transformed: BlockstudioBlock['blockstudio'];
 }) => {
+  const rowValues = getRowValues(
+    getRowFields(block.attributes as Any, draggableId),
+    result(attributes, `blockstudio.attributes.${draggableId}`),
+  );
   let textMinimized = __('Repeater element') as string;
 
   if (typeof item?.textMinimized === 'string') {
@@ -100,9 +105,7 @@ const DragElement = ({
   }
 
   if (item?.textMinimized?.id) {
-    let minimizedValue = (
-      result(attributes, `blockstudio.attributes.${draggableId}`) as Any
-    )?.[item.textMinimized?.id];
+    let minimizedValue = rowValues[item.textMinimized.id] as Any;
 
     if (minimizedValue && typeof minimizedValue === 'object') {
       const defaultKeys: Record<string, string> = {
@@ -159,13 +162,9 @@ const DragElement = ({
     .replaceAll(']', '')
     .replaceAll('.', '');
 
-  const rowAttributes = result(
-    attributes,
-    `blockstudio.attributes.${draggableId}`,
-  );
   const rowBlockAttributes = {
-    blockstudio: { attributes: rowAttributes || {} },
-  } as BlockstudioBlockAttributes;
+    blockstudio: { attributes: rowValues },
+  } as unknown as BlockstudioBlockAttributes;
 
   const renderGroup = (item: Any, index: number) => {
     if (!isAllowedToRender(item, rowBlockAttributes, attributes)) {

@@ -740,6 +740,13 @@ constrain editor controls; they do not truncate or pad a saved list on render.
 Use [`bs_validate_block()`](/docs/blocks/rendering#validating-stored-values) to
 report row-bound violations in imported content.
 
+From 7.7.17, a field that a stored row does not hold uses its `default` in the
+editor panel and on render, as an absent top-level field does. This applies to
+rows saved before the field was added to the repeater. A stored empty value,
+such as `false` or `""`, stays empty. Color and gradient fields stay empty when
+absent, because clearing one in a row removes it from the row. An absent nested
+repeater is not filled on render.
+
 Row fields without a `default` are `false` in a generated row, so such a row
 has no content. Rows that editors add and leave empty look the same. A
 template that prints a card, a heading, or a list item for every row should

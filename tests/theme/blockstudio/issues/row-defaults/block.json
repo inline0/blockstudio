@@ -1,0 +1,88 @@
+{
+  "$schema": "https://blockstudio.dev/schema/block",
+  "apiVersion": 3,
+  "name": "blockstudio/issue-223",
+  "title": "Row defaults",
+  "category": "blockstudio-test-native",
+  "blockstudio": {
+    "attributes": [
+      {
+        "id": "heading",
+        "type": "text",
+        "label": "Heading"
+      },
+      {
+        "id": "height",
+        "type": "text",
+        "label": "Height"
+      },
+      {
+        "id": "size",
+        "type": "select",
+        "label": "Size",
+        "default": "page",
+        "options": [
+          {
+            "value": "page",
+            "label": "Page"
+          },
+          {
+            "value": "home",
+            "label": "Home (the first screen)"
+          }
+        ],
+        "conditions": [
+          [
+            {
+              "id": "height",
+              "operator": "empty"
+            }
+          ]
+        ]
+      },
+      {
+        "id": "rows",
+        "type": "repeater",
+        "label": "Rows",
+        "attributes": [
+          {
+            "id": "name",
+            "type": "text",
+            "label": "Name"
+          },
+          {
+            "id": "visible",
+            "type": "toggle",
+            "label": "Visible",
+            "default": true
+          },
+          {
+            "id": "rowSize",
+            "type": "select",
+            "label": "Size",
+            "default": "page",
+            "options": [
+              {
+                "value": "page",
+                "label": "Page"
+              },
+              {
+                "value": "home",
+                "label": "Home (the first screen)"
+              }
+            ],
+            "conditions": [
+              [
+                {
+                  "id": "visible",
+                  "operator": "==",
+                  "value": true
+                }
+              ]
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

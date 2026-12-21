@@ -48,6 +48,7 @@ import {
   getRepeaterRowDefaults,
 } from '@/blocks/utils/get-defaults';
 import { getFieldValue } from '@/blocks/utils/get-field-value';
+import { getRowFields, getRowValues } from '@/blocks/utils/get-row-values';
 import { isAllowedToRender } from '@/blocks/utils/is-allowed-to-render';
 import {
   findOption,
@@ -178,18 +179,21 @@ export const Fields = ({
       return id.split('.')[0].split('[')[0];
     };
 
+    let rowValues: Record<string, unknown> = {};
+
     if (repeaterId !== '') {
-      const repeaterAttributes = result(
-        attributes,
-        `blockstudio.attributes.${repeaterId.slice(0, -item.id.length - 1)}`,
+      const rowId = repeaterId.slice(0, -item.id.length - 1);
+      rowValues = getRowValues(
+        getRowFields(block.attributes as Any, rowId),
+        result(attributes, `blockstudio.attributes.${rowId}`),
       );
 
       if (
         !isAllowedToRender(
           item,
           {
-            blockstudio: { attributes: repeaterAttributes },
-          } as BlockstudioBlockAttributes,
+            blockstudio: { attributes: rowValues },
+          } as unknown as BlockstudioBlockAttributes,
           attributes as unknown as boolean,
           defaults,
         )
@@ -265,7 +269,7 @@ export const Fields = ({
     };
 
     if (repeaterId !== '') {
-      const stored = result(attributes, key);
+      const stored = rowValues[item.id] as Any;
       const isMultipleOption =
         item.type === 'checkbox' ||
         (item.type === 'select' && item.multiple === true);
