@@ -11358,6 +11358,24 @@ pages. Parser upgrades are recognized by the next explicit sync without a
 source-file edit. Locked pages and pages with `sync: false` retain their
 normal protections; frontend requests never perform this synchronization.
 
+### Anchors on core blocks
+
+An `id` on an HTML element mapped to a core block becomes its `anchor`. An
+explicit core block tag can use `anchor` directly. Both forms put the anchor
+on the block's saved wrapper as its `id`, so a link to `#intro` finds it:
+
+```html
+<p id="intro">Introduction</p>
+<block name="core/group" tagName="section" anchor="faq">
+  <h2>Questions</h2>
+</block>
+```
+
+If both properties are present, `anchor` takes precedence. A block with an
+`id` attribute of its own, such as the media ID of `core/image` and
+`core/cover`, keeps that meaning for `id` and takes its anchor from `anchor`
+only. This conversion only applies to core blocks that support anchors.
+
 ### Serialized WordPress blocks
 
 Page and pattern sources can also contain serialized blocks copied from the
