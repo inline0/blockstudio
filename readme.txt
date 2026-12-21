@@ -3,7 +3,7 @@ Contributors: dnnsjsk
 Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 7.7.16
+Stable tag: 7.7.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -53,6 +53,12 @@ Download the latest release zip from [GitHub Releases](https://github.com/inline
 * [Getting Started](https://blockstudio.dev/docs/getting-started)
 
 == Changelog ==
+
+= 7.7.17 =
+* Fix: fields absent from a stored repeater row use their declared defaults in the editor panel and on render, as absent top-level fields do, except cleared color and gradient fields (#223)
+* Fix: page exports keep the tag form for groups whose anchor is only in the saved markup, and for numeric strings in attributes registered as strings; numeric values in block tags are stored as strings for those attributes (#225, #226)
+* Fix: an `id` or `anchor` on a core block in page, pattern, and template sources reaches the root element of its saved markup (#227)
+* Fix: a plain `<details>` element in page and pattern sources keeps the content after its summary (#228)
 
 = 7.7.16 =
 * New: `wp bs pages export` and `Pages::export()` write a WordPress page back to a page folder with round-trip verification, alongside `wp bs pages preview`, `Pages::preview()`, and single-folder `wp bs pages sync --dir=<folder>` / `Pages::sync_folder()` (#216)
