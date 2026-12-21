@@ -2002,7 +2002,7 @@ class Block_Tags {
 		if ( isset( $renderers[ $block_name ] ) ) {
 			$block = call_user_func( $renderers[ $block_name ], $attrs, $inner_content );
 
-			return $is_core ? self::with_core_class_name( $block ) : $block;
+			return $is_core ? self::with_core_anchor( self::with_core_class_name( $block ), $block_name, $attrs ) : $block;
 		}
 
 		$inner_blocks      = self::parse_inner_blocks( $inner_content );
@@ -2070,6 +2070,66 @@ class Block_Tags {
 			return $processor->get_updated_html();
 		};
 
+		return self::with_core_root_tag( $block, $apply );
+	}
+
+	/**
+	 * Put a core block's anchor on the root element of its saved HTML.
+	 *
+	 * A block that saves its markup prints an anchor only when it is the `id`
+	 * of that root element. A tag names the anchor as `anchor`, or as `id` when
+	 * the block has no attribute of that name, as core/image has.
+	 *
+	 * @param array  $block      Built core block.
+	 * @param string $block_name Block name of the tag.
+	 * @param array  $attrs      Attributes of the tag.
+	 * @return array Block with the anchor in its attributes and on its root.
+	 */
+	private static function with_core_anchor( array $block, string $block_name, array $attrs ): array {
+		$block_type = \WP_Block_Type_Registry::get_instance()->get_registered( $block_name );
+		if (
+			! $block_type ||
+			( $block['blockName'] ?? null ) !== $block_name ||
+			! block_has_support( $block_type, 'anchor' )
+		) {
+			return $block;
+		}
+
+		$from_id = ! array_key_exists( 'anchor', $attrs ) && ! isset( $block_type->attributes['id'] );
+		$anchor  = $attrs[ $from_id ? 'id' : 'anchor' ] ?? '';
+		$anchor  = is_string( $anchor ) || is_int( $anchor ) || is_float( $anchor ) ? (string) $anchor : '';
+		if ( '' === $anchor ) {
+			return $block;
+		}
+
+		if ( $from_id ) {
+			unset( $block['attrs']['id'] );
+		}
+		$block['attrs']['anchor'] = $anchor;
+
+		return self::with_core_root_tag(
+			$block,
+			static function ( string $html ) use ( $anchor ): ?string {
+				$processor = new \WP_HTML_Tag_Processor( $html );
+				if ( ! $processor->next_tag() ) {
+					return null;
+				}
+				if ( null === $processor->get_attribute( 'id' ) ) {
+					$processor->set_attribute( 'id', $anchor );
+				}
+				return $processor->get_updated_html();
+			}
+		);
+	}
+
+	/**
+	 * Change the root tag in both saved HTML representations of a core block.
+	 *
+	 * @param array    $block Built core block.
+	 * @param callable $apply Returns the changed HTML, or null when it has no tag.
+	 * @return array Block with the change applied.
+	 */
+	private static function with_core_root_tag( array $block, callable $apply ): array {
 		$block['innerHTML'] = $apply( $block['innerHTML'] ) ?? $block['innerHTML'];
 		foreach ( $block['innerContent'] as $index => $fragment ) {
 			if ( ! is_string( $fragment ) ) {
