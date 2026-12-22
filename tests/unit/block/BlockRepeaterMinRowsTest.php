@@ -113,15 +113,7 @@ PHP
 	}
 
 	public function test_stored_rows_and_defaults_win_over_min(): void {
-		$this->assertSame(
-			array(
-				array(
-					'name'    => 'Stored',
-					'enabled' => true,
-				),
-			),
-			$this->render( array( 'entries' => array( array( 'name' => 'Stored' ) ) ) )['entries']
-		);
+		$this->assertSame( array( array( 'name' => 'Stored' ) ), $this->render( array( 'entries' => array( array( 'name' => 'Stored' ) ) ) )['entries'] );
 		$this->assertSame( array( array( 'name' => 'Preset' ) ), $this->render( array() )['preset'] );
 	}
 

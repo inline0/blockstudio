@@ -1551,10 +1551,6 @@ class Block {
 
 				if ( 'repeater' === $type ) {
 					foreach ( $attributes[ $k ] as $i => $r ) {
-						if ( is_array( $r ) ) {
-							$attributes[ $k ][ $i ] = self::with_row_defaults( $r, $att['attributes'] ?? array() );
-						}
-
 						self::transform_attributes(
 							$attributes[ $k ][ $i ],
 							$attribute_names,
@@ -1616,35 +1612,6 @@ class Block {
 			'selectorAttributeId' => $selector_attribute_id,
 			'hasCodeSelector'     => $attribute_data['hasCodeSelector'] ?? false,
 		);
-	}
-
-	/**
-	 * Fill the fields a stored repeater row does not hold with their defaults.
-	 *
-	 * Rows saved before a field was added lack its key, as a block does for a
-	 * top-level field. Clearing a color or gradient in a row removes its key, so
-	 * those stay absent. getRowValues() applies the same rule in the editor.
-	 *
-	 * @param array $row    The stored row.
-	 * @param array $fields The field definitions of the repeater.
-	 *
-	 * @return array The row with its absent fields filled.
-	 */
-	private static function with_row_defaults( array $row, array $fields ): array {
-		foreach ( $fields as $field ) {
-			$id = $field['id'] ?? '';
-
-			if (
-				'' !== $id &&
-				isset( $field['default'] ) &&
-				! array_key_exists( $id, $row ) &&
-				! in_array( $field['field'] ?? '', array( 'color', 'gradient', 'repeater' ), true )
-			) {
-				$row[ $id ] = $field['default'];
-			}
-		}
-
-		return $row;
 	}
 
 	/**
