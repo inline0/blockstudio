@@ -11,7 +11,9 @@ declare (strict_types=1);
  */
 namespace BlockstudioVendor\League\CommonMark\Extension\TaskList;
 
+use BlockstudioVendor\League\CommonMark\Extension\Attributes\Node\Attributes;
 use BlockstudioVendor\League\CommonMark\Extension\CommonMark\Node\Block\ListItem;
+use BlockstudioVendor\League\CommonMark\Extension\Footnote\Node\Footnote;
 use BlockstudioVendor\League\CommonMark\Node\Block\Paragraph;
 use BlockstudioVendor\League\CommonMark\Parser\Inline\InlineParserInterface;
 use BlockstudioVendor\League\CommonMark\Parser\Inline\InlineParserMatch;
@@ -26,8 +28,16 @@ final class TaskListItemMarkerParser implements InlineParserInterface
     public function parse(InlineParserContext $inlineContext): bool
     {
         $container = $inlineContext->getContainer();
-        // Checkbox must come at the beginning of the first paragraph of the list item
-        if ($container->hasChildren() || !($container instanceof Paragraph && $container->parent() && $container->parent() instanceof ListItem)) {
+        // The first block of the list item must be a paragraph starting with the marker
+        if (!$container instanceof Paragraph || !$container->parent() instanceof ListItem || $container->hasChildren()) {
+            return \false;
+        }
+        // Attributes and footnote definitions are moved out of the item after parsing.
+        $previous = $container->previous();
+        while ($previous instanceof Attributes || $previous instanceof Footnote) {
+            $previous = $previous->previous();
+        }
+        if ($previous !== null) {
             return \false;
         }
         $cursor = $inlineContext->getCursor();

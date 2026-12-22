@@ -159,16 +159,16 @@ final class RegexHelper
         return $matches[0] ?: null;
     }
     /**
-     * Replace backslash escapes with literal characters
+     * Replace backslash escapes and entities with literal characters
      *
      * @psalm-pure
      */
     public static function unescape(string $string): string
     {
-        $allEscapedChar = '/\\\\(' . self::PARTIAL_ESCAPABLE . ')/';
-        $escaped = \preg_replace($allEscapedChar, '$1', $string);
-        \assert(\is_string($escaped));
-        return \preg_replace_callback('/' . self::PARTIAL_ENTITY . '/i', static fn($e) => Html5EntityDecoder::decode($e[0]), $escaped);
+        // Both must be replaced in a single pass, otherwise the "&" of an escaped entity such as "\&copy;" would start a new entity
+        $result = \preg_replace_callback('/\\\\(' . self::PARTIAL_ESCAPABLE . ')|' . self::PARTIAL_ENTITY . '/i', static fn(array $matches) => $matches[1] ?? Html5EntityDecoder::decode($matches[0]), $string);
+        \assert(\is_string($result));
+        return $result;
     }
     /**
      * @internal

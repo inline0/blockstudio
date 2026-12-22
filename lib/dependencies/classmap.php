@@ -262,6 +262,7 @@ return array (
   'BlockstudioVendor\\League\\CommonMark\\Parser\\Block\\AbstractBlockContinueParser' => 'league/commonmark/src/Parser/Block/AbstractBlockContinueParser.php',
   'BlockstudioVendor\\League\\CommonMark\\Parser\\Block\\BlockContinue' => 'league/commonmark/src/Parser/Block/BlockContinue.php',
   'BlockstudioVendor\\League\\CommonMark\\Parser\\Block\\BlockContinueParserInterface' => 'league/commonmark/src/Parser/Block/BlockContinueParserInterface.php',
+  'BlockstudioVendor\\League\\CommonMark\\Parser\\Block\\BlockContinueParserWithFastPathInterface' => 'league/commonmark/src/Parser/Block/BlockContinueParserWithFastPathInterface.php',
   'BlockstudioVendor\\League\\CommonMark\\Parser\\Block\\BlockContinueParserWithInlinesInterface' => 'league/commonmark/src/Parser/Block/BlockContinueParserWithInlinesInterface.php',
   'BlockstudioVendor\\League\\CommonMark\\Parser\\Block\\BlockStart' => 'league/commonmark/src/Parser/Block/BlockStart.php',
   'BlockstudioVendor\\League\\CommonMark\\Parser\\Block\\BlockStartParserInterface' => 'league/commonmark/src/Parser/Block/BlockStartParserInterface.php',

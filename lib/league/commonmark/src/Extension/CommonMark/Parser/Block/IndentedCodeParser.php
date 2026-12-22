@@ -15,9 +15,10 @@ use BlockstudioVendor\League\CommonMark\Extension\CommonMark\Node\Block\Indented
 use BlockstudioVendor\League\CommonMark\Parser\Block\AbstractBlockContinueParser;
 use BlockstudioVendor\League\CommonMark\Parser\Block\BlockContinue;
 use BlockstudioVendor\League\CommonMark\Parser\Block\BlockContinueParserInterface;
+use BlockstudioVendor\League\CommonMark\Parser\Block\BlockContinueParserWithFastPathInterface;
 use BlockstudioVendor\League\CommonMark\Parser\Cursor;
 use BlockstudioVendor\League\CommonMark\Util\ArrayCollection;
-final class IndentedCodeParser extends AbstractBlockContinueParser
+final class IndentedCodeParser extends AbstractBlockContinueParser implements BlockContinueParserWithFastPathInterface
 {
     /** @psalm-readonly */
     private IndentedCode $block;
@@ -31,6 +32,19 @@ final class IndentedCodeParser extends AbstractBlockContinueParser
     public function getBlock(): IndentedCode
     {
         return $this->block;
+    }
+    public function tryContinueWithoutCursor(string $line): bool
+    {
+        if ($line === '') {
+            $this->addLine('');
+            return \true;
+        }
+        // Anything but four literal spaces (tabs, shorter indents, the line ending the block) goes through the cursor
+        if (\strncmp($line, '    ', Cursor::INDENT_LEVEL) !== 0) {
+            return \false;
+        }
+        $this->addLine(\substr($line, Cursor::INDENT_LEVEL));
+        return \true;
     }
     public function tryContinue(Cursor $cursor, BlockContinueParserInterface $activeBlockParser): ?BlockContinue
     {
