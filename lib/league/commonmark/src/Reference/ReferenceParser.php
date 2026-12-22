@@ -14,6 +14,7 @@ declare (strict_types=1);
  */
 namespace BlockstudioVendor\League\CommonMark\Reference;
 
+use BlockstudioVendor\League\CommonMark\Exception\UnexpectedEncodingException;
 use BlockstudioVendor\League\CommonMark\Parser\Cursor;
 use BlockstudioVendor\League\CommonMark\Util\LinkParserHelper;
 final class ReferenceParser
@@ -80,14 +81,23 @@ final class ReferenceParser
             $this->paragraph .= "\n";
         }
         $this->paragraph .= $line;
+        if ($line === '') {
+            return;
+        }
+        // Definitions can only precede paragraph text and must start with '[' after indentation.
+        // Lines continuing a definition still need the cursor, regardless of their first character.
+        if ($this->state === self::PARAGRAPH || $this->state === self::START_DEFINITION && ($line[\strspn($line, " \t")] ?? '') !== '[') {
+            // Preserve the encoding check normally performed by the cursor.
+            if (!\mb_check_encoding($line, 'UTF-8')) {
+                throw new UnexpectedEncodingException('Unexpected encoding - UTF-8 or ASCII was expected');
+            }
+            $this->state = self::PARAGRAPH;
+            return;
+        }
         $cursor = new Cursor($line);
         while (!$cursor->isAtEnd()) {
             $result = \false;
             switch ($this->state) {
-                case self::PARAGRAPH:
-                    // We're in a paragraph now. Link reference definitions can only appear at the beginning, so once
-                    // we're in a paragraph, there's no going back.
-                    return;
                 case self::START_DEFINITION:
                     $result = $this->parseStartDefinition($cursor);
                     break;
@@ -229,10 +239,9 @@ final class ReferenceParser
             $this->title = '';
             return \false;
         }
-        // Did we find the end delimiter?
-        $endDelimiterFound = \false;
-        if (\substr($title, -1) === $this->titleDelimiter) {
-            $endDelimiterFound = \true;
+        // Did we find the end delimiter? The source must be checked, as the title can end with an escaped delimiter or an entity.
+        $endDelimiterFound = \preg_match('/(?<!\\\\)(?:\\\\{2})*' . \preg_quote($this->titleDelimiter, '/') . '$/D', $cursor->getPreviousText()) === 1;
+        if ($endDelimiterFound) {
             // Chop it off
             $title = \substr($title, 0, -1);
         }
