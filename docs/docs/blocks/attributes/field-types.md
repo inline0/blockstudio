@@ -756,6 +756,21 @@ their fields stay editable:
 <?php endforeach; ?>
 ```
 
+Stored rows render as they were saved. When you add a field to a repeater,
+rows saved before that do not hold it. Its `default` is not filled in, so
+existing pages keep their output. Set a fallback in the template if those rows
+need a value:
+
+```php title="index.php"
+<?php foreach ( $a['items'] as $item ) : ?>
+  <?php if ( $item['visible'] ?? true ) : ?>
+    <h3><?php echo $item['title']; ?></h3>
+  <?php endif; ?>
+<?php endforeach; ?>
+```
+
+A saved `false` is a value, so `??` keeps a toggle that an editor turned off.
+
 ## Repeater Removal
 
 Removing a row opens the editor's confirmation dialog with **Delete** and
