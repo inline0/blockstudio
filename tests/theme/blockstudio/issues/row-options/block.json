@@ -1,0 +1,62 @@
+{
+  "$schema": "https://blockstudio.dev/schema/block",
+  "apiVersion": 3,
+  "name": "blockstudio/issue-223",
+  "title": "Row options",
+  "category": "blockstudio-test-native",
+  "blockstudio": {
+    "attributes": [
+      {
+        "id": "size",
+        "type": "select",
+        "label": "Size",
+        "options": [
+          { "value": "page", "label": "Page" },
+          { "value": "home", "label": "Home" }
+        ]
+      },
+      {
+        "id": "tone",
+        "type": "select",
+        "label": "Tone",
+        "options": [
+          { "value": "light", "label": "Light" },
+          { "value": "dark", "label": "Dark" }
+        ]
+      },
+      {
+        "id": "glows",
+        "type": "repeater",
+        "label": "Glows",
+        "attributes": [
+          {
+            "id": "size",
+            "type": "select",
+            "label": "Glow size",
+            "default": "medium",
+            "options": [
+              { "value": "medium", "label": "Medium" },
+              { "value": "small", "label": "Small" },
+              { "value": "large", "label": "Large" }
+            ]
+          },
+          {
+            "type": "group",
+            "title": "Look",
+            "attributes": [
+              {
+                "id": "tone",
+                "type": "select",
+                "label": "Glow tone",
+                "options": [
+                  { "value": "warm", "label": "Warm" },
+                  { "value": "cold", "label": "Cold" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -58,6 +58,8 @@ Download the latest release zip from [GitHub Releases](https://github.com/inline
 * Fix: page exports keep the tag form for groups whose anchor is only in the saved markup, and for numeric strings in attributes registered as strings; numeric values in block tags are stored as strings for those attributes (#225, #226)
 * Fix: an `id` or `anchor` on a core block in page, pattern, and template sources reaches the root element of its saved markup (#227)
 * Fix: a plain `<details>` element in page and pattern sources keeps the content after its summary (#228)
+* Fix: a select, checkbox, or radio field in a repeater row shows its own options in the editor when a top-level field has the same id (#223)
+* Fix: `{attributes.*}` populate arguments use the default of a referenced field that has nothing stored (#230)
 * Security: bundled `league/commonmark` is updated to 2.11.1; some bare URLs and email-like text in Markdown pages are no longer linked, following GitHub's rules (#229)
 
 = 7.7.16 =

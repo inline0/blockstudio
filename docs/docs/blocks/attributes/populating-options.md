@@ -371,8 +371,9 @@ template value, not this stored editor shape.
 Nested arguments are resolved without serializing them into a template string.
 An argument consisting of one placeholder keeps its referenced type, including
 numbers, booleans, arrays, and objects. A placeholder embedded in other text
-produces a string. Missing references are left unchanged, and quoted or
-multiline values are sent intact.
+produces a string. A field with nothing stored resolves to its declared
+`default`. References to a field without either are left unchanged, and quoted
+or multiline values are sent intact.
 Function callbacks keep their positional argument lists. The editor adds
 WordPress search arguments only to `query` populates, not to function calls.
 

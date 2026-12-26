@@ -118,3 +118,31 @@ test('dependent selects fetch options and preserve saved return formats in previ
     )
     .toEqual(expected);
 });
+
+test('dependent selects load the options for the default of a field with nothing stored', async () => {
+  await page.evaluate(() => {
+    const wp = (window as any).wp;
+    const block = wp.blocks.createBlock('blockstudio/type-select-dependent', {
+      blockstudio: { attributes: { multiple: [] } },
+    });
+    wp.data.dispatch('core/block-editor').resetBlocks([block]);
+    wp.data.dispatch('core/block-editor').selectBlock(block.clientId);
+  });
+
+  const canvas = await getEditorCanvas(page);
+  await canvas.locator('[data-dependent-values]').click();
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  if ((await settings.getAttribute('aria-pressed')) !== 'true') {
+    await settings.click();
+  }
+  await page.getByRole('tab', { name: 'Block', exact: true }).click();
+
+  const single = page.locator('.blockstudio-fields [data-id="single"]');
+  await expect(
+    page.locator('.blockstudio-fields [data-id="kind"] select'),
+  ).toHaveValue('post');
+  await single.getByRole('combobox').fill('Item B');
+  await expect(
+    single.getByRole('option', { name: 'Item B (post)', exact: true }),
+  ).toBeVisible();
+});

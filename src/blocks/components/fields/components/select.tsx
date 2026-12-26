@@ -8,6 +8,7 @@ import {
 import { useRef, useEffect, useState, useMemo } from '@wordpress/element';
 import { debounce, get, isArray } from 'lodash-es';
 import { Cards } from '@/blocks/components/list/cards';
+import { getPopulateValues } from '@/blocks/utils/get-populate-values';
 import {
   getNativeSelectOptions,
   isSameOptionValue,
@@ -55,6 +56,7 @@ const addSingleFetched = (
 const AdvancedSelect = ({
   attributes,
   change,
+  defaults,
   disable,
   inRepeater,
   item,
@@ -65,6 +67,7 @@ const AdvancedSelect = ({
 }: {
   attributes: BlockstudioBlockAttributes;
   change: (val: Any, direct?: boolean, size?: string) => void;
+  defaults: Record<string, unknown>;
   disable: (id: string) => void;
   inRepeater: boolean;
   item: BlockstudioAttribute;
@@ -75,6 +78,11 @@ const AdvancedSelect = ({
   value = multiple ? normalizeOptionValues(value, options) : value;
 
   const hasDynamicArgs = hasTemplateStrings(item?.populate);
+  const populateValues = useMemo(
+    () =>
+      getPopulateValues((attributes as Any)?.blockstudio?.attributes, defaults),
+    [(attributes as Any)?.blockstudio?.attributes, defaults],
+  );
   const isFetch =
     (item?.populate?.fetch && item?.populate?.type === 'query') ||
     item?.populate?.type === 'fetch' ||
@@ -131,10 +139,7 @@ const AdvancedSelect = ({
         }
       } else {
         const resolvedPopulate: Any = hasDynamicArgs
-          ? resolvePopulate(
-              item?.populate || {},
-              (attributes as Any)?.blockstudio?.attributes || {},
-            )
+          ? resolvePopulate(item?.populate || {}, populateValues)
           : item?.populate || {};
 
         res = await apiFetch({
@@ -227,9 +232,8 @@ const AdvancedSelect = ({
     const refs = [...args.matchAll(/\{attributes\.([^}]+)\}/g)].map(
       (m) => m[1],
     );
-    const attrs = (attributes as Any)?.blockstudio?.attributes || {};
-    return refs.map((r) => JSON.stringify(get(attrs, r))).join('|');
-  }, [(attributes as Any)?.blockstudio?.attributes]);
+    return refs.map((r) => JSON.stringify(get(populateValues, r))).join('|');
+  }, [populateValues]);
 
   useEffect(() => {
     if (!hasDynamicArgs) return;
@@ -300,6 +304,7 @@ const AdvancedSelect = ({
 export const Select = ({
   attributes,
   change,
+  defaults,
   disable,
   inRepeater,
   item,
@@ -310,6 +315,7 @@ export const Select = ({
 }: {
   attributes: BlockstudioBlockAttributes;
   change: (val: Any, media?: boolean, size?: string) => void;
+  defaults: Record<string, unknown>;
   disable: (id: string) => void;
   inRepeater: boolean;
   item: BlockstudioAttribute;
@@ -376,6 +382,7 @@ export const Select = ({
             ...rest,
             attributes,
             change,
+            defaults,
             disable,
             inRepeater,
             item,
