@@ -60,6 +60,7 @@ Download the latest release zip from [GitHub Releases](https://github.com/inline
 * Fix: a plain `<details>` element in page and pattern sources keeps the content after its summary (#228)
 * Fix: a select, checkbox, or radio field in a repeater row shows its own options in the editor when a top-level field has the same id (#223)
 * Fix: `{attributes.*}` populate arguments use the default of a referenced field that has nothing stored (#230)
+* Fix: the media modal of files fields with `gallery` no longer throws errors, and applies `min` and `max` as other files fields do (#231)
 * Security: bundled `league/commonmark` is updated to 2.11.1; some bare URLs and email-like text in Markdown pages are no longer linked, following GitHub's rules (#229)
 
 = 7.7.16 =

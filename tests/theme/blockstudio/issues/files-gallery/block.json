@@ -1,0 +1,22 @@
+{
+  "$schema": "https://blockstudio.dev/schema/block",
+  "apiVersion": 3,
+  "name": "blockstudio/issue-231",
+  "title": "Files gallery",
+  "category": "blockstudio-test-native",
+  "blockstudio": {
+    "attributes": [
+      {
+        "id": "images",
+        "type": "files",
+        "label": "Images",
+        "allowedTypes": ["image"],
+        "gallery": true,
+        "multiple": true,
+        "min": 2,
+        "max": 2,
+        "returnFormat": "id"
+      }
+    ]
+  }
+}
