@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  getFieldOptions,
   getNativeSelectOptions,
   getOptionLabel,
   getOptionValue,
@@ -176,4 +177,26 @@ test('empty string, false and NaN-like option values toggle', () => {
 test('a missing value still clears the selection', () => {
   assert.deepEqual(toggleOptionValue(zeroNumbers, undefined, zeroNumbers), []);
   assert.deepEqual(toggleOptionValue(zeroNumbers, null, zeroNumbers), []);
+});
+
+test('a repeater row field keeps its own options when a top-level field has the same id', () => {
+  const field = { id: 'size', options: [{ value: 'medium', label: 'Medium' }] };
+  const blockAttributes = {
+    size: { options: [{ value: 'page', label: 'Page' }] },
+    empty: {},
+  };
+
+  assert.deepEqual(
+    getFieldOptions(field, blockAttributes, true),
+    field.options,
+  );
+  assert.deepEqual(
+    getFieldOptions(field, blockAttributes, false),
+    blockAttributes.size.options,
+  );
+  assert.deepEqual(
+    getFieldOptions({ ...field, id: 'empty' }, blockAttributes, false),
+    field.options,
+  );
+  assert.deepEqual(getFieldOptions(field, undefined, false), field.options);
 });

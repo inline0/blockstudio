@@ -51,6 +51,7 @@ import { getFieldValue } from '@/blocks/utils/get-field-value';
 import { isAllowedToRender } from '@/blocks/utils/is-allowed-to-render';
 import {
   findOption,
+  getFieldOptions,
   getOptionLabel,
   getOptionValue,
   toggleOptionValue,
@@ -154,8 +155,11 @@ export const Fields = ({
     if (item.type === 'group' || !item.id || !item.type) return false;
 
     const props: Any = { ...item };
-    const transformedOptions =
-      (block?.attributes as Any)?.[item.id]?.options || item.options;
+    const transformedOptions: Any = getFieldOptions<Any>(
+      item,
+      block?.attributes as Any,
+      repeaterId !== '',
+    );
     delete props.type;
     delete props.id;
     // WPML metadata must not become a native HTML translate attribute.
