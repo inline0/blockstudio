@@ -40,6 +40,16 @@ export const isSameOptionValue = (a: unknown, b: unknown) =>
 export const findOption = (options: unknown[] | undefined, value: unknown) =>
   options?.find((option) => isSameOptionValue(getOptionValue(option), value));
 
+// The block holds the resolved options of top-level fields by id, for example
+// populated ones. Row fields share ids with top-level fields and arrive with
+// their own options resolved, so they never read the block's.
+export const getFieldOptions = <T>(
+  field: { id?: string; options?: T[] },
+  blockAttributes: Record<string, { options?: T[] } | undefined> | undefined,
+  isRowField: boolean,
+) =>
+  (!isRowField && blockAttributes?.[field.id ?? '']?.options) || field.options;
+
 const toOptionValue = (value: unknown, options: unknown[]): OptionValue => {
   const option = findOption(options, value) ?? value;
 
